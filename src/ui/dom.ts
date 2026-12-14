@@ -19,7 +19,9 @@ export interface Dom {
   readonly frames: HTMLElement;
   readonly speeds: HTMLElement;
   readonly loop: HTMLButtonElement;
+  readonly audio: HTMLElement;
   readonly sound: HTMLButtonElement;
+  readonly volume: HTMLInputElement;
   readonly info: HTMLElement;
   readonly badge: HTMLElement;
   readonly title: HTMLElement;
@@ -57,7 +59,9 @@ export function findDom(root: Document = document): Dom {
     frames: find(root, "frames"),
     speeds: find(root, "speeds"),
     loop: find(root, "loop"),
+    audio: find(root, "audio"),
     sound: find(root, "sound"),
+    volume: find(root, "volume"),
     info: find(root, "info"),
     badge: find(root, "badge"),
     title: find(root, "title"),

@@ -69,7 +69,7 @@ async function scenario(name, options, body) {
 }
 
 const video = (app) => app.locator("#video");
-const state = (app) => video(app).evaluate((v) => ({ time: v.currentTime, paused: v.paused, rate: v.playbackRate, loop: v.loop, muted: v.muted, ready: v.readyState }));
+const state = (app) => video(app).evaluate((v) => ({ time: v.currentTime, paused: v.paused, rate: v.playbackRate, loop: v.loop, muted: v.muted, volume: v.volume, ready: v.readyState }));
 const ready = async (app) => {
   await app.locator("#total").filter({ hasText: "0:02" }).waitFor();
   await app.locator("#frames").filter({ hasText: "/32" }).waitFor();
@@ -91,7 +91,7 @@ await scenario("shows the video, its words, and steps frame by frame", { sandbox
   assert.equal(await app.locator("#open").getAttribute("href"), `${ORIGIN}/clip.webm`);
   assert.equal(await app.locator("#download").isHidden(), true);
   assert.equal(await app.locator("#expand").isHidden(), true);
-  assert.equal(await app.locator("#sound").isHidden(), true);
+  assert.equal(await app.locator("#audio").isHidden(), true);
   // The frame takes the video's shape at its width, and the bar under it.
   const sizes = await page.evaluate(() => window.sizes);
   const last = sizes.at(-1);
@@ -166,7 +166,7 @@ await scenario("uses the host to open, download and fill the window", {
 await scenario("speaks Portuguese, with sound and a light chat", {
   context: { locale: "pt-BR", theme: "light" },
   toolResult: result(config({ audio: true, loop: false })),
-}, async ({ app }) => {
+}, async ({ page, app }) => {
   await ready(app);
   assert.match(await app.locator("#frames").textContent(), /quadro 1\/32/);
   assert.equal(await app.locator("#open").textContent(), "Abrir em nova aba");
@@ -176,6 +176,37 @@ await scenario("speaks Portuguese, with sound and a light chat", {
   assert.equal(await app.locator("html").getAttribute("data-theme"), "light");
   await app.locator("#sound").click();
   assert.equal((await state(app)).muted, true);
+  // The volume bar opens beside the button, without moving it from under the pointer.
+  const bar = app.locator("#volume");
+  assert.ok(((await bar.boundingBox())?.width ?? 0) < 10, "the bar is closed at first");
+  const button = await app.locator("#sound").boundingBox();
+  const spot = { x: button.x + button.width / 2, y: button.y + button.height / 2 };
+  await page.mouse.move(spot.x, spot.y);
+  await page.waitForTimeout(300);
+  assert.ok((await bar.boundingBox()).width > 60, "the bar opens on hover");
+  assert.equal(await bar.inputValue(), "0");
+  await page.mouse.click(spot.x, spot.y); // the same spot is still the button
+  assert.equal((await state(app)).muted, false, "the button gives the sound back");
+  await bar.fill("30");
+  await bar.dispatchEvent("change");
+  let now = await state(app);
+  assert.equal(now.muted, false);
+  assert.equal(now.volume, 0.3);
+  await bar.press("ArrowRight"); // the bar's own arrows, not a frame step
+  assert.equal((await state(app)).volume, 0.35);
+  await bar.fill("0"); // dragged down to silence
+  assert.equal((await state(app)).muted, true);
+  await page.mouse.click(spot.x, spot.y);
+  assert.equal((await state(app)).volume, 0.35, "the button gives back the volume from before");
+  await page.mouse.click(spot.x, spot.y);
+  await app.locator("#title").click();
+  await app.locator("body").press("ArrowUp"); // muted: back to what was heard
+  now = await state(app);
+  assert.equal(now.muted, false);
+  assert.equal(now.volume, 0.35);
+  await app.locator("body").press("ArrowDown");
+  assert.equal((await state(app)).volume, 0.25);
+  assert.equal(await app.locator("#audio.open").count(), 1, "the keyboard shows the bar");
 });
 
 await scenario("a newer tool result replaces the video", {}, async ({ page, app }) => {

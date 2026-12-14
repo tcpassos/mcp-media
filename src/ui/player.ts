@@ -32,6 +32,9 @@ export class Player {
   private seeking = false;
   private idleTimer: ReturnType<typeof setTimeout> | undefined;
   private ticking = false;
+  /** The volume the sound button gives back: the last one set above silence. */
+  private heard = 1;
+  private openTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     private readonly host: Host,
@@ -87,6 +90,7 @@ export class Player {
     name(dom.next, dom.next.dataset["frames"] ? words.nextFrame : words.forward);
     dom.loop.innerHTML = `${icon("loop")}<span>${words.loop}</span>`;
     dom.timeline.setAttribute("aria-label", words.timeline);
+    dom.volume.setAttribute("aria-label", words.volume);
     dom.speeds.setAttribute("aria-label", words.speed);
     dom.speeds.replaceChildren(...SPEEDS.map((speed) => {
       const button = document.createElement("button");
@@ -162,7 +166,7 @@ export class Player {
       video.loop = config.loop;
       video.muted = !config.audio;
     }
-    dom.sound.hidden = !config.audio;
+    dom.audio.hidden = !config.audio;
     if (config.poster) video.poster = config.poster;
     else video.removeAttribute("poster");
     if (config.fps) {
@@ -198,8 +202,15 @@ export class Player {
       this.paintState();
     });
     dom.sound.addEventListener("click", () => {
-      video.muted = !video.muted;
-      this.paintState();
+      if (video.muted) this.setVolume(this.heard);
+      else video.muted = true;
+    });
+    // While the bar is dragged, each step is applied; where it is let go is what is remembered,
+    // so a drag down to silence does not leave a whisper for the button to give back.
+    dom.volume.addEventListener("input", () => this.setVolume(Number(dom.volume.value) / 100, false));
+    dom.volume.addEventListener("change", () => {
+      const level = Number(dom.volume.value) / 100;
+      if (level > 0) this.heard = level;
     });
     dom.expand.addEventListener("click", () => void this.toggleFull());
     dom.open.addEventListener("click", (event) => {
@@ -274,6 +285,16 @@ export class Player {
   private key(event: KeyboardEvent): void {
     if (!this.config || event.ctrlKey || event.metaKey || event.altKey) return;
     const target = event.target as HTMLElement | null;
+    const arrow = event.key.startsWith("Arrow");
+    if (arrow && target === this.dom.volume) return; // its arrows are its own
+    if ((event.key === "ArrowUp" || event.key === "ArrowDown") && this.config.audio) {
+      event.preventDefault();
+      const video = this.dom.video;
+      if (event.key === "ArrowUp" && video.muted) this.setVolume(this.heard);
+      else this.setVolume(Math.min(1, Math.max(0, (video.muted ? 0 : video.volume) + (event.key === "ArrowUp" ? 0.1 : -0.1))));
+      this.showVolume();
+      return;
+    }
     const onButton = target?.tagName === "BUTTON" || target?.tagName === "A";
     if (event.key === " " || event.key === "k") {
       if (onButton && event.key === " ") return; // the button's own click
@@ -311,6 +332,26 @@ export class Player {
     const video = this.dom.video;
     if (!Number.isFinite(video.duration)) return;
     video.currentTime = Math.min(video.duration, Math.max(0, video.currentTime + seconds));
+  }
+
+  /** A volume from 0 to 1: at 0 the video is muted, above it it is not. */
+  private setVolume(level: number, remember = true): void {
+    const video = this.dom.video;
+    const rounded = Math.round(level * 100) / 100;
+    if (rounded > 0) {
+      video.volume = rounded;
+      if (remember) this.heard = rounded;
+    }
+    video.muted = rounded <= 0;
+  }
+
+  /** After a change from the keyboard: the controls and the volume bar show for a moment. */
+  private showVolume(): void {
+    const { dom } = this;
+    dom.screen.classList.remove("idle");
+    dom.audio.classList.add("open");
+    clearTimeout(this.openTimer);
+    this.openTimer = setTimeout(() => dom.audio.classList.remove("open"), 1500);
   }
 
   private setSpeed(speed: number): void {
@@ -426,7 +467,10 @@ export class Player {
     for (const button of dom.speeds.querySelectorAll("button")) {
       button.setAttribute("aria-pressed", String(Number(button.dataset["speed"]) === video.playbackRate));
     }
-    dom.sound.innerHTML = icon(video.muted ? "soundOff" : "soundOn");
+    const level = video.muted ? 0 : video.volume;
+    dom.sound.innerHTML = icon(level === 0 ? "soundOff" : level < 0.5 ? "soundLow" : "soundOn");
+    dom.volume.value = String(Math.round(level * 100));
+    dom.volume.style.setProperty("--level", `${Math.round(level * 100)}%`);
     const sound = video.muted ? words.soundOn : words.soundOff;
     dom.sound.setAttribute("aria-label", sound);
     dom.sound.title = sound;

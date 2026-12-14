@@ -11,6 +11,7 @@ export interface Words {
   readonly loop: string;
   readonly soundOn: string;
   readonly soundOff: string;
+  readonly volume: string;
   readonly fullWindow: string;
   readonly leaveFullWindow: string;
   readonly download: string;
@@ -39,6 +40,7 @@ const EN: Words = {
   loop: "Loop",
   soundOn: "Turn sound on",
   soundOff: "Turn sound off",
+  volume: "Volume",
   fullWindow: "Full window",
   leaveFullWindow: "Leave full window",
   download: "Download",
@@ -67,6 +69,7 @@ const PT: Words = {
   loop: "Loop",
   soundOn: "Ligar o som",
   soundOff: "Desligar o som",
+  volume: "Volume",
   fullWindow: "Tela cheia",
   leaveFullWindow: "Sair da tela cheia",
   download: "Baixar",

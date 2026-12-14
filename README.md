@@ -14,7 +14,8 @@ stand-in chat around it, nothing to install.
 - Frame by frame, with the frame number, when your server gives the frame rate.
 - Speeds 0.25×, 0.5× and 1×, and loop, on by default: a short clip is watched many times.
 - Chips over the video (its length, size, frame rate), and a title and subtitle under it.
-- A sound button only when your server says the video has sound: a browser cannot tell.
+- Sound only when your server says the video has sound (a browser cannot tell): a mute
+  button, and a volume bar that opens beside it; the up and down arrows set the volume.
 - Open in new tab, which is the full screen where the chat has none; Download where the
   chat program offers it; the whole window where it offers that.
 - Starts paused, on its first frame or a poster: chat programs block autoplay with sound.
