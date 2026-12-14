@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tcpassos/mcp-media/schema/config.schema.json",
+  "title": "mcp-media config",
+  "description": "What a server sends the mcp-media page, under the key \"mcp-media\" in the _meta of the result of the tool that opens it. The page ignores fields it does not know.",
+  "type": "object",
+  "required": ["version", "src"],
+  "properties": {
+    "version": { "const": 1 },
+    "kind": { "const": "video", "description": "What the page shows. Default video; other kinds may come in later versions of the page." },
+    "src": { "type": "string", "format": "uri", "pattern": "^https?://", "description": "The video. Name its origin in the page resource's _meta.ui.csp.resourceDomains." },
+    "poster": { "type": "string", "format": "uri", "pattern": "^https?://", "description": "A picture shown before the video plays." },
+    "title": { "type": "string", "maxLength": 200 },
+    "subtitle": { "type": "string", "maxLength": 200 },
+    "chips": { "type": "array", "items": { "type": "string", "maxLength": 40 }, "maxItems": 6, "description": "Short labels over the top of the video." },
+    "fps": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000, "description": "Frames a second: the page then shows the frame and steps one at a time." },
+    "width": { "type": "number", "exclusiveMinimum": 0, "maximum": 100000, "description": "The video's width in pixels, with height: its shape before it loads." },
+    "height": { "type": "number", "exclusiveMinimum": 0, "maximum": 100000 },
+    "audio": { "type": "boolean", "default": false, "description": "Whether the video has sound. Only then is there a sound button." },
+    "loop": { "type": "boolean", "default": true },
+    "filename": { "type": "string", "maxLength": 200, "description": "The name offered on download. Default: the last part of the URL's path." }
+  },
+  "dependentRequired": { "width": ["height"], "height": ["width"] }
+}

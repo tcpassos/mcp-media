@@ -1,0 +1,168 @@
+# mcp-media
+
+Media inside the chat: your MCP server sends a video, and the user watches it in the
+conversation, with a player made for looking closely at generated clips. It is an
+[MCP App](https://modelcontextprotocol.io/extensions/apps/overview): one HTML file of
+about 30 KB, with no dependencies, that any MCP server can serve.
+
+**[Try it in the browser](https://tcpassos.github.io/mcp-media/)**: the page with a
+stand-in chat around it, nothing to install.
+
+![A short clip in the player: chips with its frame rate over the top, the timeline, frame 31 of 81, speeds 0.25×, 0.5× and 1×, loop, and the title under it with Download and Open in new tab](docs/player.jpg)
+
+- Play and pause, a timeline that shows what the browser has loaded.
+- Frame by frame, with the frame number, when your server gives the frame rate.
+- Speeds 0.25×, 0.5× and 1×, and loop, on by default: a short clip is watched many times.
+- Chips over the video (its length, size, frame rate), and a title and subtitle under it.
+- A sound button only when your server says the video has sound: a browser cannot tell.
+- Open in new tab, which is the full screen where the chat has none; Download where the
+  chat program offers it; the whole window where it offers that.
+- Starts paused, on its first frame or a poster: chat programs block autoplay with sound.
+- Takes the video's shape, never taller than 560 pixels inline, so a portrait clip stays on screen.
+- When the video does not load, says so, and offers the link: a signed link may have expired.
+- `Space` plays and pauses; the arrows step a frame (a second with `Shift`, or when the
+  frame rate is unknown).
+- Light and dark, following the chat program; English and Portuguese, following the user.
+
+Text from your server is shown as text, never as HTML, and the page loads a video or a
+poster only from an `http` or `https` URL.
+
+Video is the first kind of media. Pictures sent as bytes (for a server with no public
+address, such as one that runs on the user's computer) are the next: the config has a
+`kind` for that.
+
+## How it works
+
+```
+assistant ── calls ──> your tool `play_video`   (declares ui://…/media)
+chat program ── shows the page ──> the page reads the config, the browser loads the video
+```
+
+1. Your server serves the page as a `ui://` resource, and names in that resource's
+   `_meta` the origin the video comes from. A chat program that follows MCP Apps lets
+   the page load media from there and nowhere else.
+2. The tool answers with a **config** under the key `mcp-media` in its `_meta`: the URL,
+   the words to show, the frame rate. The text of the answer is for the language model:
+   keep it short.
+
+The video never passes through the language model or the chat program: the user's
+browser loads it from your server.
+
+## Use it from Python
+
+```
+pip install "git+https://github.com/tcpassos/mcp-media#subdirectory=python"
+```
+
+```python
+import mcp_media
+
+@mcp.resource("ui://my-server/media", mime_type=mcp_media.RESOURCE_MIME,
+              meta=mcp_media.resource_meta(["https://media.example"]))
+def media_page() -> str:
+    return mcp_media.page()
+
+@mcp.tool(meta={"ui": {"resourceUri": "ui://my-server/media"}}, structured_output=False)
+def play_video(video_id: str) -> CallToolResult:
+    config = mcp_media.video_config(
+        f"https://media.example/v/{video_id}.mp4?sig=…",
+        title="Wan 2.2 · image to video", subtitle="seed 264244520",
+        chips=["5.1 s", "832 × 480", "16 fps"], fps=16, width=832, height=480)
+    text, meta = mcp_media.tool_result(config, message="The video is on screen.")
+    return CallToolResult(content=[TextContent(type="text", text=text)], meta=meta)
+```
+
+`resource_meta` keeps only the origin of what you give it (`https://host:port`): that
+is what a chat program's content policy names. `video_config` checks what the page
+would refuse, so a mistake shows in your server and not in the chat.
+[`examples/server.py`](examples/server.py) is a complete server to run and copy from.
+
+## Use it from another language
+
+Serve [`python/mcp_media/media.html`](python/mcp_media/media.html) (or `dist/index.html`
+from a build, or `mcp-media/media.html` from `npm install github:tcpassos/mcp-media`)
+with the MIME type `text/html;profile=mcp-app`, and this in the resource's `_meta`:
+
+```json
+{ "ui": { "csp": { "resourceDomains": ["https://media.example"] } } }
+```
+
+Answer the tool with the config in `_meta["mcp-media"]`:
+
+```json
+{
+  "version": 1,
+  "kind": "video",
+  "src": "https://media.example/v/a1.mp4?sig=…",
+  "title": "Wan 2.2 · image to video",
+  "subtitle": "seed 264244520",
+  "chips": ["5.1 s", "832 × 480", "16 fps"],
+  "fps": 16, "width": 832, "height": 480
+}
+```
+
+| | |
+|---|---|
+| `src` | Required. The video, at an `http` or `https` URL. |
+| `poster` | A picture shown before it plays, at an `http` or `https` URL. |
+| `title`, `subtitle` | Under the video. Without a title there is no badge. |
+| `chips` | Up to 6 short labels over the top of the video. |
+| `fps` | Frames a second: the frame number and the frame-by-frame buttons. |
+| `width`, `height` | The video's shape before it loads. Both or neither. |
+| `audio` | `true` when the video has sound: a sound button, and it plays with sound. Default `false`: muted, no button. |
+| `loop` | Default `true`. |
+| `filename` | The name offered on download. Default: the last part of the URL's path. |
+
+[`schema/config.schema.json`](schema/config.schema.json) is the full description.
+
+**Where the config goes.** The page reads it from the result of the tool that opened
+it, under `"mcp-media"`, in this order: `_meta`, `structuredContent`, a JSON text
+block. Put it in `_meta`: a chat program does not show that to the language model.
+Some put `structuredContent` in front of the model as well.
+
+**A config outlives the page.** A chat program may keep the tool's result and show it
+again to a newer page, days later. The page reads every config version it ever
+accepted, and leaves alone fields it does not know. So a signed URL in an old
+conversation may have expired by then: the page says so, and calling the tool again
+makes a fresh one.
+
+**Seeking needs `Range`.** The browser asks for parts of the file to jump in it. A
+server that answers `Range` requests with the whole file lets the video play but
+not step or jump.
+
+## Chat programs
+
+| | |
+|---|---|
+| Open WebUI | Announces MCP Apps (`io.modelcontextprotocol/ui`), shows the page in the conversation, opens links and downloads (a link to download opens in a new tab). No full window. To be tried with this page. |
+| Claude Desktop, Cursor | Show MCP Apps. Not tried with this page yet. |
+| Others | The page speaks MCP Apps `2026-01-26` and uses only `ui/initialize`, `ui/open-link` and `ui/download-file` (where the host offers them), `ui/request-display-mode`, size notifications and the host context (theme, language, height). |
+
+A chat program that does not show MCP Apps still calls your tool; the user just sees
+no page. Tell your server's users the link there.
+
+## Develop
+
+```
+npm install         # builds too
+npm run build       # dist/index.html, copied to python/mcp_media/media.html
+npm test            # the config and the time arithmetic, without a browser
+npm run e2e         # the built page in Chromium, framed by a stand-in chat program
+npm run playground  # dist/playground.html: the page with a stand-in chat, to try by hand
+pip install -e "python[test,example]" && pytest python
+```
+
+The built page is committed in the Python package so that installing from git needs no
+Node; CI fails when it is not the one the sources build. The videos the end-to-end tests
+play are in `tests/fixtures`, made by `tests/fixtures/make.py`.
+
+```
+src/core/     the config, and time and frames (no DOM)
+src/host/     the program that shows the page: `Host`, and MCP Apps over postMessage
+src/ui/       the player, its words in each language, its icons and style
+python/       the page and the config for a Python server
+```
+
+## License
+
+MIT.

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Player</title>
+    <link rel="stylesheet" href="./src/ui/style.css" />
+  </head>
+  <body>
+    <div id="app" hidden>
+      <div id="screen">
+        <video id="video" playsinline preload="metadata"></video>
+        <div id="chips"></div>
+        <button id="expand" class="glass icon" hidden></button>
+        <button id="big-play" class="glass"></button>
+        <div id="message" hidden><p id="message-text"></p><p id="message-hint"></p></div>
+        <div id="controls">
+          <input id="timeline" type="range" min="0" max="1000" step="1" value="0" />
+          <div class="row">
+            <button id="toggle" class="key"></button>
+            <button id="previous" class="icon"></button>
+            <button id="next" class="icon"></button>
+            <span id="time"><b id="now">0:00</b> / <span id="total">0:00</span><span id="frames"></span></span>
+            <span class="gap"></span>
+            <span id="speeds" role="group"></span>
+            <span class="rule"></span>
+            <button id="loop" class="pill"></button>
+            <button id="sound" class="icon" hidden></button>
+          </div>
+        </div>
+      </div>
+      <footer id="info">
+        <span id="badge" aria-hidden="true"></span>
+        <span id="names"><strong id="title"></strong><span id="subtitle"></span></span>
+        <span class="gap"></span>
+        <span id="note" role="status"></span>
+        <button id="download" class="ghost" hidden></button>
+        <a id="open" class="solid" target="_blank" rel="noopener noreferrer" hidden></a>
+      </footer>
+    </div>
+    <p id="status"></p>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

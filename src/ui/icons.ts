@@ -1,0 +1,21 @@
+/** The icons, as the inside of a 24 by 24 SVG. `fill` ones are solid, the rest drawn with a line. */
+const PATHS = {
+  play: '<path class="fill" d="M8 5.5v13a1 1 0 0 0 1.5.9l10.200-6.500a1 1 0 0 0 0-1.800L9.500 4.600A1 1 0 0 0 8 5.500Z"/>',
+  pause: '<rect class="fill" x="6" y="5" width="4" height="14" rx="1"/><rect class="fill" x="14" y="5" width="4" height="14" rx="1"/>',
+  previous: '<path d="m15 18-6-6 6-6"/>',
+  next: '<path d="m9 18 6-6-6-6"/>',
+  loop: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+  soundOn: '<path d="M11 5 6 9H2v6h4l5 4Z"/><path d="M15.500 8.500a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',
+  soundOff: '<path d="M11 5 6 9H2v6h4l5 4Z"/><path d="m22 9-6 6M16 9l6 6"/>',
+  expand: '<rect x="2.500" y="4.500" width="19" height="15" rx="2.500"/><rect class="fill" x="12" y="11" width="7" height="6" rx="1"/>',
+  shrink: '<path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/>',
+  download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
+  open: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+} as const;
+
+export type IconName = keyof typeof PATHS;
+
+/** The SVG of an icon, to put in a button. */
+export function icon(name: IconName): string {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true">${PATHS[name]}</svg>`;
+}

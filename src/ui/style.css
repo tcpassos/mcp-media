@@ -1,0 +1,127 @@
+/* The screen is dark whatever the chat's theme, as a video's surroundings are. The bar
+   under it takes the chat program's background and text when it gives them (MCP Apps
+   style variables), and otherwise the page's own, dark or light. */
+:root { --own-panel: #1b1b1e; --own-text: #ececf1;
+        --panel: var(--color-background-primary, var(--own-panel));
+        --text: var(--color-text-primary, var(--own-text));
+        --dim: var(--color-text-secondary, color-mix(in srgb, var(--text) 60%, var(--panel)));
+        --line: color-mix(in srgb, var(--panel) 84%, var(--text));
+        --raised: color-mix(in srgb, var(--panel) 92%, var(--text));
+        --accent-a: #8b5cf6; --accent-b: #ec4899;
+        --screen: #08080a;
+        font: 14px/1.4 var(--font-sans, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif); }
+:root[data-theme=light] { --own-panel: #ffffff; --own-text: #1c1d21; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) { --own-panel: #ffffff; --own-text: #1c1d21; }
+}
+:root[data-theme=light] body { color-scheme: light; }
+:root[data-theme=dark] body { color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: transparent; }
+/* The text colour is worked out on body, where the theme's colour-scheme is set, so a
+   chat colour written with light-dark() follows the chat and not the system. */
+body { color: var(--text); }
+[hidden] { display: none !important; }
+button, a { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: none; }
+button:disabled { opacity: .35; cursor: default; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--accent-a); outline-offset: 2px; }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2;
+      stroke-linecap: round; stroke-linejoin: round; display: block; }
+svg .fill { fill: currentColor; stroke: none; }
+
+/* Square outer corners: behind round ones a browser paints black or white, not the chat,
+   whenever the frame's colour scheme and the chat's differ. */
+#app { background: var(--panel); overflow: hidden; border: 1px solid var(--line); }
+body.full #app { border: 0; height: 100vh; display: flex; flex-direction: column; }
+body.full #screen { flex: 1 1 auto; height: auto !important; }
+
+/* ----- The screen ----- */
+#screen { position: relative; background: var(--screen); color: #fff; overflow: hidden; user-select: none; }
+#video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--screen); display: block; }
+.glass { background: #ffffff1f; border: 1px solid #ffffff2e; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #fff; }
+#chips { position: absolute; top: 14px; left: 14px; right: 64px; display: flex; flex-wrap: wrap; gap: 8px; pointer-events: none; }
+#chips span { padding: 3px 11px; border-radius: 999px; background: #0000006b; border: 1px solid #ffffff24;
+              font-size: 13px; white-space: nowrap; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+#expand { position: absolute; top: 12px; right: 12px; width: 38px; height: 38px; border-radius: 10px;
+          display: grid; place-items: center; background: #00000059; }
+#big-play { position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; margin: -38px 0 0 -38px;
+            border-radius: 50%; display: grid; place-items: center; background: #ffffff2e; transition: transform .15s, opacity .2s; }
+#big-play svg { width: 34px; height: 34px; margin-left: 4px; }
+#big-play:hover { transform: scale(1.06); }
+#screen.playing #big-play { opacity: 0; pointer-events: none; }
+#screen.small #big-play { width: 56px; height: 56px; margin: -28px 0 0 -28px; }
+#screen.small #big-play svg { width: 26px; height: 26px; }
+
+#message { position: absolute; inset: 0; display: grid; place-content: center; gap: 6px; padding: 24px; text-align: center;
+           background: #0b0b0ee6; }
+#message p { margin: 0; max-width: 460px; }
+#message-hint { color: #ffffffa6; font-size: 13px; }
+
+/* ----- The controls, over the foot of the video ----- */
+#controls { position: absolute; left: 0; right: 0; bottom: 0; padding: 28px 14px 10px;
+            background: linear-gradient(transparent, #000000b3 60%); transition: opacity .25s; }
+#screen.idle #controls, #screen.idle #chips, #screen.idle #expand { opacity: 0; pointer-events: none; }
+#screen.idle { cursor: none; }
+.row { display: flex; align-items: center; gap: 6px; margin-top: 8px; min-width: 0; }
+.gap { flex: 1 1 auto; }
+.rule { width: 1px; height: 22px; background: #ffffff33; margin: 0 4px; }
+.icon { width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; flex: none; }
+.icon:hover:not(:disabled) { background: #ffffff1f; }
+.key { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: #ffffff26; flex: none; }
+.key:hover { background: #ffffff3a; }
+#time { margin-left: 6px; flex: 0 1 auto; min-width: 0; font-variant-numeric: tabular-nums; white-space: nowrap; color: #ffffffd9; overflow: hidden; text-overflow: ellipsis; }
+#time b { font-weight: 600; color: #fff; }
+#frames { color: #ffffffa6; }
+#speeds { display: flex; padding: 3px; border-radius: 10px; background: #ffffff17; flex: none; }
+#speeds button { padding: 4px 9px; border-radius: 7px; font-size: 13px; font-variant-numeric: tabular-nums; color: #ffffffd9; }
+#speeds button[aria-pressed=true] { background: #fff; color: #111; font-weight: 600; }
+.pill { display: flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 10px; flex: none; color: #ffffffa6; }
+.pill[aria-pressed=true] { background: #8b5cf63d; color: #e9ddff; }
+.pill:hover { background: #ffffff1f; }
+
+/* The timeline: what was played in the accent, what the browser holds lighter. */
+#timeline { -webkit-appearance: none; appearance: none; width: 100%; height: 16px; margin: 0; background: transparent; cursor: pointer; display: block;
+            --played: 0%; --buffered: 0%; }
+#timeline::-webkit-slider-runnable-track { height: 5px; border-radius: 3px;
+  background: linear-gradient(90deg, var(--accent-a), var(--accent-b)) 0 0 / var(--played) 100% no-repeat,
+              linear-gradient(#ffffff5c, #ffffff5c) 0 0 / var(--buffered) 100% no-repeat, #ffffff2e; }
+#timeline::-moz-range-track { height: 5px; border-radius: 3px;
+  background: linear-gradient(90deg, var(--accent-a), var(--accent-b)) 0 0 / var(--played) 100% no-repeat,
+              linear-gradient(#ffffff5c, #ffffff5c) 0 0 / var(--buffered) 100% no-repeat, #ffffff2e; }
+#timeline::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -5.5px; border-radius: 50%;
+                                  background: #fff; box-shadow: 0 0 0 4px #8b5cf659, 0 1px 4px #0008; }
+#timeline::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px #8b5cf659, 0 1px 4px #0008; }
+
+/* ----- What is under the screen ----- */
+#info { display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-width: 0; flex: none; }
+#badge { width: 38px; height: 38px; border-radius: 10px; flex: none; display: grid; place-items: center; font-weight: 700; color: #fff;
+         background: linear-gradient(135deg, var(--accent-a), var(--accent-b)); }
+#names { display: flex; flex-direction: column; min-width: 0; }
+#title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#subtitle { color: var(--dim); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+#note { color: var(--dim); font-size: 13px; }
+#info button, #info a { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 10px; white-space: nowrap; flex: none; }
+#info svg { width: 18px; height: 18px; }
+.ghost { border: 1px solid var(--line); }
+.ghost:hover { background: var(--raised); }
+.solid { background: var(--text); color: var(--panel); font-weight: 500; }
+.solid:hover { opacity: .9; }
+
+#status { margin: 0; padding: 16px; color: var(--dim); }
+
+/* A narrow chat: less to read on each line. */
+@media (max-width: 560px) {
+  #frames, .rule, .pill span { display: none; }
+  .pill { padding: 6px 8px; }
+  #speeds button { padding: 4px 6px; }
+  #info .label { display: none; }
+  #info button, #info a { padding: 8px 10px; }
+}
+@media (max-width: 400px) {
+  #chips span:nth-child(n+3) { display: none; }
+  .icon { width: 30px; }
+}
+@media (max-width: 420px) {
+  #speeds { display: none; }
+}
