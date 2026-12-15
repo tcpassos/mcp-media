@@ -1,7 +1,9 @@
 """What the server tells the page: see `schema/config.schema.json`."""
 from __future__ import annotations
 
+import base64
 import json
+import re
 import math
 from typing import Any
 from urllib.parse import urlsplit
@@ -107,26 +109,64 @@ def _text(value: str | None, field: str, most: int) -> str | None:
     return value or None
 
 
+#: Most pictures in a gallery; the longest `thumb`, in characters (about 64 KB of picture).
+GALLERY_MAX = 24
+THUMB_MAX = 90_000
+_THUMB_TYPES = {"image/png", "image/jpeg", "image/webp"}
+_THUMB = re.compile(r"^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$")
+
+
+def data_url(data: bytes, mime_type: str) -> str:
+    """A `data:` URL of a small picture, for `thumb`: PNG, JPEG or WebP, at most about
+    64 KB. Make it small (a long side of 320 pixels or so): it travels in the tool
+    result, once per picture."""
+    if mime_type not in _THUMB_TYPES:
+        raise ValueError(f"a thumb is one of {', '.join(sorted(_THUMB_TYPES))}")
+    url = f"data:{mime_type};base64,{base64.b64encode(data).decode('ascii')}"
+    if len(url) > THUMB_MAX:
+        raise ValueError(f"a thumb is at most {THUMB_MAX} characters as a data: URL; make it smaller")
+    return url
+
+
 def compare_image(
-    src: str,
+    src: str | None = None,
     label: str | None = None,
     *,
+    resource: str | None = None,
+    thumb: str | None = None,
     meta: str | None = None,
     width: int | None = None,
     height: int | None = None,
     filename: str | None = None,
 ) -> dict[str, Any]:
-    """One picture of a comparison, for `compare_config`.
+    """One picture of a comparison or a gallery, for `compare_config` and `gallery_config`.
 
     `src` is the picture, at an http or https URL the user's browser can reach (name its
-    origin with `resource_meta`). `label` tells it from the others ("Original",
-    "Seed 42"); the page also numbers every picture, so the user can answer "the 2" in
-    the chat. `meta` is a short, quieter text beside the label, such as the size.
-    `width` and `height` give the page its shape before it loads. `filename` is the name
-    offered on download.
+    origin with `resource_meta`). A server with no such address (one on the user's
+    computer) gives `resource` instead: the URI of one of its own resources, which the
+    page reads through the chat program (`resources/read`) and which must answer with
+    the picture's bytes (`blob`) and an image `mimeType`. `thumb` is a small copy, from
+    `data_url`, shown at once and in a gallery's grid; with `resource`, give one.
+
+    `label` tells it from the others ("Original", "Seed 42"); the page also numbers every
+    picture, so the user can answer "the 2" in the chat. `meta` is a short, quieter text
+    beside the label, such as the size. `width` and `height` give the page its shape
+    before it loads. `filename` is the name offered on download, or shown when the
+    picture came as bytes.
     """
-    _web_url(src, "src")
-    image: dict[str, Any] = {"kind": "image", "src": src}
+    if src is None and resource is None:
+        raise ValueError("give src or resource")
+    image: dict[str, Any] = {"kind": "image"}
+    if src is not None:
+        image["src"] = _web_url(src, "src")
+    if resource is not None:
+        if not isinstance(resource, str) or not re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", resource) or len(resource) > 2048:
+            raise ValueError("resource must be a URI")
+        image["resource"] = resource
+    if thumb is not None:
+        if not isinstance(thumb, str) or len(thumb) > THUMB_MAX or not _THUMB.fullmatch(thumb):
+            raise ValueError("thumb must be a data: URL of a PNG, JPEG or WebP: use data_url")
+        image["thumb"] = thumb
     for key, value, most in (("label", label, _LABEL_LENGTH), ("meta", meta, _META_LENGTH), ("filename", filename, 200)):
         kept = _text(value, key, most)
         if kept:
@@ -138,6 +178,41 @@ def compare_image(
         _positive(height, "height", 100_000)
         image["width"], image["height"] = width, height
     return image
+
+
+#: Another name for `compare_image`, for a gallery.
+gallery_image = compare_image
+
+
+def gallery_config(
+    images: list[dict[str, Any]],
+    *,
+    title: str | None = None,
+    subtitle: str | None = None,
+    background: str = "checker",
+) -> dict[str, Any]:
+    """A config for the page to show one picture large, or up to 24 as a grid: a click
+    opens one large, with zoom and the arrows to the next, and Compare opens two to
+    four side by side. Each picture comes from `gallery_image`.
+
+    The page numbers the pictures from 1: tell the model in the tool's text which
+    picture each number is, as for a comparison.
+    """
+    if not isinstance(images, (list, tuple)) or not 1 <= len(images) <= GALLERY_MAX:
+        raise ValueError(f"give 1 to {GALLERY_MAX} pictures")
+    for index, image in enumerate(images):
+        if not isinstance(image, dict) or image.get("kind") != "image":
+            raise ValueError(f"images[{index}] must come from gallery_image")
+    if background not in BACKGROUNDS:
+        raise ValueError(f"background must be one of {', '.join(BACKGROUNDS)}")
+    config: dict[str, Any] = {"version": 1, "kind": "gallery", "items": [dict(image) for image in images]}
+    if background != "checker":
+        config["background"] = background
+    for key, value in (("title", title), ("subtitle", subtitle)):
+        kept = _text(value, key, 200)
+        if kept:
+            config[key] = kept
+    return config
 
 
 def compare_config(

@@ -28,6 +28,16 @@ export interface HostInfo {
   readonly openLinks: boolean;
   /** Whether the host downloads a file for the page (`ui/download-file`). */
   readonly downloadFile: boolean;
+  /** Whether the host says it reads the server's resources for the page (`resources/read`). */
+  readonly serverResources: boolean;
+}
+
+/** One entry of a `resources/read` answer: text, or bytes in base64. */
+export interface ResourceContents {
+  readonly uri?: string;
+  readonly mimeType?: string;
+  readonly text?: string;
+  readonly blob?: string;
 }
 
 /**
@@ -50,6 +60,11 @@ export interface Host {
   openLink(url: string): Promise<void>;
   /** Asks the host to download the file at a URL. */
   downloadFile(url: string, name: string, mimeType: string): Promise<void>;
+  /**
+   * Reads a resource of the server that opened the page, through the host
+   * (`resources/read`): how pictures with no URL reach the page. Fails after `timeoutMs`.
+   */
+  readResource?(uri: string, timeoutMs: number): Promise<ResourceContents>;
   /** Asks for another display mode. Answers with the mode the host set. */
   requestDisplayMode(mode: DisplayMode): Promise<DisplayMode>;
   /** Tells the host how large the page's content is, so it can size the frame. */

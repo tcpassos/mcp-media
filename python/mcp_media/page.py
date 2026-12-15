@@ -30,6 +30,7 @@ def resource_meta(media_origins: list[str] | tuple[str, ...] = ()) -> dict[str, 
 
         {"ui": {"csp": {"resourceDomains": ["https://pod.example"]}}}
 
-    With no origins the page can only show media the chat program allows anyway."""
+    With no origins the page can only show media the chat program allows anyway, and
+    pictures given as `resource`, which need no origin."""
     origins = list(dict.fromkeys(origin(item) for item in media_origins))
     return {"ui": {"csp": {"resourceDomains": origins}}} if origins else {}

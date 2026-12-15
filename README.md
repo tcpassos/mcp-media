@@ -1,10 +1,12 @@
 # mcp-media
 
 Media inside the chat: your MCP server sends a video, and the user watches it in the
-conversation, with a player made for looking closely at generated clips; or it sends two
-to four pictures, and the user compares them side by side, with one zoom for all. It is an
+conversation, with a player made for looking closely at generated clips; it sends two
+to four pictures, and the user compares them side by side, with one zoom for all; or it
+sends one picture or a few, shown large or as a grid. Pictures can come by URL or, for a
+server on the user's computer, as bytes. It is an
 [MCP App](https://modelcontextprotocol.io/extensions/apps/overview): one HTML file of
-about 55 KB, with no dependencies, that any MCP server can serve.
+about 70 KB, with no dependencies, that any MCP server can serve.
 
 **[Try it in the browser](https://tcpassos.github.io/mcp-media/)**: the page with a
 stand-in chat around it, nothing to install.
@@ -51,8 +53,39 @@ against the picture before it, seeds, models, LoRA strengths, a cut-out. Give th
 - The screen takes the pictures' shape, never taller than 560 pixels inline; past that
   the card narrows to the pictures instead of leaving bars beside them.
 
-Pictures sent as bytes (for a server with no public address, such as one that runs on
-the user's computer) are not there yet; videos to compare will come too.
+Videos to compare will come later.
+
+## Show pictures
+
+`"kind": "gallery"` shows one picture large, with the comparison's zoom, or up to 24 as
+a grid of rows that fill the width, each numbered.
+
+- A click opens a picture large; the arrows go to the one before or after it, `Esc`
+  back to the grid. The whole window where the chat program offers it.
+- Compare opens two to four of them side by side, in the comparison above, keeping
+  the grid's numbers ("the 7" in the chat means the same picture everywhere). With two
+  pictures it opens both at once.
+
+## Pictures with no URL
+
+A server with no address the user's browser can reach (one that runs on the user's
+computer, over stdio) sends pictures as bytes. Give each picture a `resource` (the URI
+of one of your server's resources) and a small `thumb`:
+
+- The `thumb` (a `data:` URL of a PNG, JPEG or WebP of about 320 pixels, under 64 KB)
+  travels in the tool result's `_meta`, so the page shows it at once. A chat program
+  hands `_meta` to the page, not to the language model.
+- The picture itself is read when the page needs it, through the chat program
+  (`resources/read`), one at a time, and shown as a `data:` URL, which an MCP App's own
+  content policy allows (`blob:` it does not). Your resource answers with the bytes in
+  `blob` and an image `mimeType`, at most about 16 MB.
+- When the read fails or never comes (20 seconds), the thumbnail stays, with a line
+  that says so: an old conversation still shows its pictures small.
+- Such pictures cannot be downloaded or opened in a new tab from the page: the page
+  shows the file name, and your tool's text should give the model the path.
+
+Tested in Claude Desktop (Windows): a 16 MB picture is read and shown in under 0.2 s.
+Cursor (3.34) says it shows MCP Apps but does not open the page.
 
 ## How it works
 
@@ -92,6 +125,24 @@ def play_video(video_id: str) -> CallToolResult:
         title="Wan 2.2 · image to video", subtitle="seed 264244520",
         chips=["5.1 s", "832 × 480", "16 fps"], fps=16, width=832, height=480)
     text, meta = mcp_media.tool_result(config, message="The video is on screen.")
+    return CallToolResult(content=[TextContent(type="text", text=text)], meta=meta)
+```
+
+To show pictures from your own disk, with no URL:
+
+```python
+@mcp.resource("my-server://image/{image_id}", mime_type="image/png")
+def image_bytes(image_id: str) -> bytes:  # check image_id: it comes from outside
+    return Path(f"renders/{safe(image_id)}.png").read_bytes()
+
+@mcp.tool(meta={"ui": {"resourceUri": "ui://my-server/media"}}, structured_output=False)
+def show_images(ids: list[str]) -> CallToolResult:
+    config = mcp_media.gallery_config(
+        [mcp_media.gallery_image(resource=f"my-server://image/{i}", thumb=mcp_media.data_url(small_webp(i), "image/webp"),
+                                 label=f"Seed {i}", filename=f"{i}.png") for i in ids],
+        title="Renders")
+    text, meta = mcp_media.tool_result(config, pictures={str(n): i for n, i in enumerate(ids, 1)},
+                                       message="The pictures are on screen, numbered.")
     return CallToolResult(content=[TextContent(type="text", text=text)], meta=meta)
 ```
 
@@ -168,7 +219,9 @@ Answer the tool with the config in `_meta["mcp-media"]`:
 | | |
 |---|---|
 | `items` | Required. 2 to 4 pictures, numbered in this order. A page given more shows the first four. |
-| `items[].src` | Required. The picture, at an `http` or `https` URL. |
+| `items[].src` | The picture, at an `http` or `https` URL. This, or `resource`. |
+| `items[].resource` | The picture as a resource of your server, read through the chat program (see [Pictures with no URL](#pictures-with-no-url)). |
+| `items[].thumb` | A small copy as a `data:` URL (PNG, JPEG or WebP, under 64 KB), shown at once. |
 | `items[].label` | What tells it from the others. Up to 60 characters. |
 | `items[].meta` | A short, quieter text beside the label, such as the size. |
 | `items[].width`, `items[].height` | Its shape before it loads. Both or neither. |
@@ -177,7 +230,10 @@ Answer the tool with the config in `_meta["mcp-media"]`:
 | `mode` | How it opens. Two pictures: `slider` (default), `side` or `blink`. Three or four: `grid`. |
 | `background` | What shows through transparent parts: `checker` (default), `dark` or `light`. |
 
-[`schema/config.schema.json`](schema/config.schema.json) is the full description of both.
+A **gallery** (`"kind": "gallery"`) takes the same `items` (1 to 24), `title`, `subtitle`
+and `background`, and no `mode`.
+
+[`schema/config.schema.json`](schema/config.schema.json) is the full description of all three.
 
 **Where the config goes.** The page reads it from the result of the tool that opened
 it, under `"mcp-media"`, in this order: `_meta`, `structuredContent`, a JSON text
@@ -199,8 +255,9 @@ not step or jump.
 | | |
 |---|---|
 | Open WebUI | Announces MCP Apps (`io.modelcontextprotocol/ui`), shows the page in the conversation, opens links and downloads (a link to download opens in a new tab). No full window. To be tried with this page. |
-| Claude Desktop, Cursor | Show MCP Apps. Not tried with this page yet. |
-| Others | The page speaks MCP Apps `2026-01-26` and uses only `ui/initialize`, `ui/open-link` and `ui/download-file` (where the host offers them), `ui/request-display-mode`, size notifications and the host context (theme, language, height). |
+| Claude Desktop | Shows MCP Apps, also from a server over stdio, and reads resources for the page (`serverResources`): pictures as bytes work, a 16 MB one in under 0.2 s (tried on Windows, 15/12/2026). Blocks `blob:` URLs; offers no download. |
+| Cursor | Announces MCP Apps, but 3.34 does not open the page (it never reads it). Also blocks pictures from other sites in markdown. |
+| Others | The page speaks MCP Apps `2026-01-26` and uses only `ui/initialize`, `ui/open-link` and `ui/download-file` (where the host offers them), `resources/read` (for pictures given as `resource`), `ui/request-display-mode`, size notifications and the host context (theme, language, height). |
 
 A chat program that does not show MCP Apps still calls your tool; the user just sees
 no page. Tell your server's users the link there.

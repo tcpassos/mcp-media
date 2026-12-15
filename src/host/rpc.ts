@@ -22,10 +22,16 @@ export class RpcChannel {
     });
   }
 
-  request(method: string, params: Record<string, unknown>): Promise<unknown> {
+  /** A request to the host. With `timeoutMs`, it fails when no answer comes in time: a host may ignore a method. */
+  request(method: string, params: Record<string, unknown>, timeoutMs?: number): Promise<unknown> {
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      const timer = timeoutMs === undefined ? undefined : setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`no answer to ${method} in ${Math.round(timeoutMs / 1000)} s`));
+      }, timeoutMs);
+      const done = () => clearTimeout(timer);
+      this.pending.set(id, { resolve: (value) => { done(); resolve(value); }, reject: (error) => { done(); reject(error); } });
       this.peer.postMessage({ jsonrpc: "2.0", id, method, params }, "*");
     });
   }

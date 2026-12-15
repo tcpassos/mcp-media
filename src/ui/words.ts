@@ -49,6 +49,16 @@ export interface Words {
   readonly imageFailedHint: string;
   readonly imageDownloadFailed: string;
   readonly picture: string;
+  // The gallery
+  readonly pictures: string;
+  readonly picturesCount: string;
+  readonly backToGallery: string;
+  readonly previousPicture: string;
+  readonly nextPicture: string;
+  readonly pickToCompare: string;
+  readonly pickMost: string;
+  readonly cancel: string;
+  readonly reduced: string;
 }
 
 const EN: Words = {
@@ -100,6 +110,15 @@ const EN: Words = {
   imageFailedHint: "The link may have expired. Ask for the comparison again.",
   imageDownloadFailed: "The chat did not download the picture.",
   picture: "Picture",
+  pictures: "Pictures",
+  picturesCount: "pictures",
+  backToGallery: "All pictures",
+  previousPicture: "Previous picture",
+  nextPicture: "Next picture",
+  pickToCompare: "Select two to four pictures to compare",
+  pickMost: "Four at most",
+  cancel: "Cancel",
+  reduced: "A reduced copy: the full picture is not available.",
 };
 
 const PT: Words = {
@@ -151,6 +170,15 @@ const PT: Words = {
   imageFailedHint: "O link pode ter expirado. Peça a comparação de novo.",
   imageDownloadFailed: "O chat não baixou a imagem.",
   picture: "Imagem",
+  pictures: "Imagens",
+  picturesCount: "imagens",
+  backToGallery: "Todas as imagens",
+  previousPicture: "Imagem anterior",
+  nextPicture: "Próxima imagem",
+  pickToCompare: "Selecione de duas a quatro imagens para comparar",
+  pickMost: "No máximo quatro",
+  cancel: "Cancelar",
+  reduced: "Cópia reduzida: a imagem inteira não está disponível.",
 };
 
 /** The words for a language tag; English for any language the page does not have. */

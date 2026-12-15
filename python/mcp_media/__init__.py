@@ -7,14 +7,17 @@
     def media_page() -> str:
         return mcp_media.page()
 
-Answer the tool that opens it with `tool_result(video_config(...))` to play a video, or
-`tool_result(compare_config([compare_image(...), ...]))` to compare pictures.
+Answer the tool that opens it with `tool_result(video_config(...))` to play a video,
+`tool_result(compare_config([compare_image(...), ...]))` to compare pictures, or
+`tool_result(gallery_config([gallery_image(...), ...]))` to show one picture or a grid.
 """
-from mcp_media.config import (BACKGROUNDS, CHIPS_MAX, COMPARE_MAX, COMPARE_MIN, COMPARE_MODES, CONFIG_KEY,
-                              compare_config, compare_image, tool_result, video_config)
+from mcp_media.config import (BACKGROUNDS, CHIPS_MAX, COMPARE_MAX, COMPARE_MIN, COMPARE_MODES, CONFIG_KEY, GALLERY_MAX,
+                              THUMB_MAX, compare_config, compare_image, data_url, gallery_config, gallery_image,
+                              tool_result, video_config)
 from mcp_media.page import RESOURCE_MIME, origin, page, resource_meta
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
-__all__ = ["BACKGROUNDS", "CHIPS_MAX", "COMPARE_MAX", "COMPARE_MIN", "COMPARE_MODES", "CONFIG_KEY", "RESOURCE_MIME",
-           "compare_config", "compare_image", "origin", "page", "resource_meta", "tool_result", "video_config"]
+__all__ = ["BACKGROUNDS", "CHIPS_MAX", "COMPARE_MAX", "COMPARE_MIN", "COMPARE_MODES", "CONFIG_KEY", "GALLERY_MAX",
+           "RESOURCE_MIME", "THUMB_MAX", "compare_config", "compare_image", "data_url", "gallery_config", "gallery_image",
+           "origin", "page", "resource_meta", "tool_result", "video_config"]

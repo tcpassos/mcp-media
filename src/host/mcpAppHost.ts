@@ -1,4 +1,4 @@
-import type { DisplayMode, Host, HostInfo, Size, ToolResult } from "./host.js";
+import type { DisplayMode, Host, HostInfo, ResourceContents, Size, ToolResult } from "./host.js";
 import { readLook, type Look } from "./look.js";
 import { RpcChannel } from "./rpc.js";
 
@@ -61,6 +61,7 @@ export class McpAppHost implements Host {
       ...(maxHeight ? { maxHeight } : {}),
       openLinks: capabilities["openLinks"] !== undefined,
       downloadFile: capabilities["downloadFile"] !== undefined,
+      serverResources: capabilities["serverResources"] !== undefined,
     };
   }
 
@@ -101,6 +102,19 @@ export class McpAppHost implements Host {
       contents: [{ type: "resource_link", uri: url, name, mimeType }],
     })) as { isError?: unknown } | undefined;
     if (answer?.isError === true) throw new Error("the download was not made");
+  }
+
+  async readResource(uri: string, timeoutMs: number): Promise<ResourceContents> {
+    const answer = (await this.rpc.request("resources/read", { uri }, timeoutMs)) as { contents?: unknown } | undefined;
+    const first = Array.isArray(answer?.contents) ? (answer.contents[0] as unknown) : undefined;
+    if (!isObject(first)) throw new Error("the resource came back empty");
+    const pick = (key: string) => (typeof first[key] === "string" ? (first[key] as string) : undefined);
+    const contents: { -readonly [K in keyof ResourceContents]: ResourceContents[K] } = {};
+    for (const key of ["uri", "mimeType", "text", "blob"] as const) {
+      const value = pick(key);
+      if (value !== undefined) contents[key] = value;
+    }
+    return contents;
   }
 
   async requestDisplayMode(mode: DisplayMode): Promise<DisplayMode> {

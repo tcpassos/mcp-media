@@ -32,11 +32,19 @@ export interface PlayerConfig {
   readonly filename?: string;
 }
 
-/** One picture of a comparison. */
-export interface CompareImage {
+/**
+ * One picture, in a comparison or a gallery. It comes by URL (`src`), or as bytes the
+ * page asks the server for (`resource`): a server with no public address, such as one
+ * on the user's computer, sends pictures so. `thumb` is a small copy shown at once.
+ */
+export interface MediaImage {
   readonly kind: "image";
   /** The picture: an http or https URL. */
-  readonly src: string;
+  readonly src?: string;
+  /** The picture as a resource of the server, read through the chat program (`resources/read`). */
+  readonly resource?: string;
+  /** A small copy, shown while the picture loads and when it cannot: a `data:` URL of a PNG, JPEG or WebP. */
+  readonly thumb?: string;
   /** What tells it from the others: "Original", "Seed 42". The page numbers each picture too. */
   readonly label?: string;
   /** A short, quieter text beside the label, such as the size. */
@@ -44,9 +52,14 @@ export interface CompareImage {
   /** The picture's size in pixels, so the page can take its shape before it loads. */
   readonly width?: number;
   readonly height?: number;
-  /** The file name to offer when the user downloads it. */
+  /** The file name to offer when the user downloads it, or to show when it cannot be downloaded. */
   readonly filename?: string;
+  /** The number on its label, when not its place in the list: set by the page, never read from a server. */
+  readonly number?: number;
 }
+
+/** One picture of a comparison. */
+export type CompareImage = MediaImage;
 
 /** How a comparison is shown first: the user can change it. */
 export const COMPARE_MODES = ["slider", "side", "blink", "grid"] as const;
@@ -67,8 +80,18 @@ export interface CompareConfig {
   readonly background: Background;
 }
 
+/** One picture shown large, or up to 24 as a grid to open one by one and compare. */
+export interface GalleryConfig {
+  readonly version: 1;
+  readonly kind: "gallery";
+  readonly title?: string;
+  readonly subtitle?: string;
+  readonly items: readonly MediaImage[];
+  readonly background: Background;
+}
+
 /** Whatever the page shows: what `parseConfig` gives. */
-export type MediaConfig = PlayerConfig | CompareConfig;
+export type MediaConfig = PlayerConfig | CompareConfig | GalleryConfig;
 
 /** The config as a server writes it: what `parseConfig` accepts for a video. */
 export interface PlayerConfigMessage {
@@ -87,22 +110,37 @@ export interface PlayerConfigMessage {
   filename?: string;
 }
 
+/** One picture as a server writes it: `src`, `resource`, or both (`src` is used first). */
+export interface MediaImageMessage {
+  kind?: "image";
+  src?: string;
+  resource?: string;
+  thumb?: string;
+  label?: string;
+  meta?: string;
+  width?: number;
+  height?: number;
+  filename?: string;
+}
+
 /** The config as a server writes it: what `parseConfig` accepts for a comparison. */
 export interface CompareConfigMessage {
   version: 1;
   kind: "compare";
   title?: string;
   subtitle?: string;
-  items: {
-    kind?: "image";
-    src: string;
-    label?: string;
-    meta?: string;
-    width?: number;
-    height?: number;
-    filename?: string;
-  }[];
+  items: MediaImageMessage[];
   mode?: CompareMode;
+  background?: Background;
+}
+
+/** The config as a server writes it: what `parseConfig` accepts for a gallery. */
+export interface GalleryConfigMessage {
+  version: 1;
+  kind: "gallery";
+  title?: string;
+  subtitle?: string;
+  items: MediaImageMessage[];
   background?: Background;
 }
 
@@ -117,6 +155,12 @@ const LABEL_LENGTH = 60;
 /** Fewest and most pictures compared. A server that sends more sees the first four. */
 export const COMPARE_MIN = 2;
 export const COMPARE_MAX = 4;
+/** Most pictures in a gallery. A server that sends more sees the first 24. */
+export const GALLERY_MAX = 24;
+/** The longest `thumb`, in characters: about 64 KB of picture. */
+export const THUMB_MAX = 90_000;
+const RESOURCE_LENGTH = 2048;
+const THUMB = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 
 export class ConfigError extends Error {}
 
@@ -161,7 +205,8 @@ export function parseConfig(value: unknown): MediaConfig {
   const kind = value["kind"] ?? "video";
   if (kind === "video") return parseVideo(value);
   if (kind === "compare") return parseCompare(value);
-  throw new ConfigError(`this page shows a video or a comparison, not ${String(kind)}: it may be older than the server`);
+  if (kind === "gallery") return parseGallery(value);
+  throw new ConfigError(`this page shows a video, a comparison or a gallery, not ${String(kind)}: it may be older than the server`);
 }
 
 /** The width and height, when both are given and fit; neither otherwise. */
@@ -204,21 +249,7 @@ function parseCompare(value: Record<string, unknown>): CompareConfig {
   const given = value["items"];
   if (!Array.isArray(given)) throw new ConfigError("items must be a list of pictures");
   if (given.length < COMPARE_MIN) throw new ConfigError(`a comparison needs at least ${COMPARE_MIN} pictures`);
-  const items = given.slice(0, COMPARE_MAX).map((item, index): CompareImage => {
-    const field = `items[${index}].`;
-    if (!isObject(item)) throw new ConfigError(`items[${index}] must be an object`);
-    const kind = item["kind"] ?? "image";
-    if (kind !== "image") throw new ConfigError(`this page compares pictures, not ${String(kind)}: it may be older than the server`);
-    const image: { -readonly [K in keyof CompareImage]: CompareImage[K] } = { kind: "image", src: webUrl(item["src"], `${field}src`) };
-    const label = text(item["label"], `${field}label`, LABEL_LENGTH);
-    if (label) image.label = label;
-    const meta = text(item["meta"], `${field}meta`, CHIP_LENGTH);
-    if (meta) image.meta = meta;
-    const filename = text(item["filename"], `${field}filename`);
-    if (filename) image.filename = filename;
-    Object.assign(image, shape(item, field));
-    return image;
-  });
+  const items = given.slice(0, COMPARE_MAX).map((item, index) => parseImage(item, index, "compares pictures"));
   const asked = value["mode"];
   const fits = (mode: unknown): mode is CompareMode =>
     COMPARE_MODES.includes(mode as CompareMode) && (items.length === 2 ? mode !== "grid" : mode === "grid");
@@ -229,6 +260,55 @@ function parseCompare(value: Record<string, unknown>): CompareConfig {
     items,
     // A mode that cannot show this many pictures falls back, rather than refusing them.
     mode: fits(asked) ? asked : items.length === 2 ? "slider" : "grid",
+    background: BACKGROUNDS.includes(background as Background) ? (background as Background) : "checker",
+  };
+  const title = text(value["title"], "title");
+  if (title) config.title = title;
+  const subtitle = text(value["subtitle"], "subtitle");
+  if (subtitle) config.subtitle = subtitle;
+  return config;
+}
+
+/**
+ * A picture of a comparison or a gallery. A `thumb` the page would not show is left
+ * out rather than refused: the picture itself still comes.
+ */
+function parseImage(item: unknown, index: number, what: string): MediaImage {
+  const field = `items[${index}].`;
+  if (!isObject(item)) throw new ConfigError(`items[${index}] must be an object`);
+  const kind = item["kind"] ?? "image";
+  if (kind !== "image") throw new ConfigError(`this page ${what}, not ${String(kind)}: it may be older than the server`);
+  const image: { -readonly [K in keyof MediaImage]: MediaImage[K] } = { kind: "image" };
+  if (item["src"] !== undefined && item["src"] !== null) image.src = webUrl(item["src"], `${field}src`);
+  const resource = item["resource"];
+  if (resource !== undefined && resource !== null) {
+    // Only handed to the chat program, never put in an element: any URI the server serves.
+    if (typeof resource !== "string" || !/^[a-z][a-z0-9+.-]*:/i.test(resource) || resource.length > RESOURCE_LENGTH) {
+      throw new ConfigError(`${field}resource must be a URI`);
+    }
+    image.resource = resource;
+  }
+  if (!image.src && !image.resource) throw new ConfigError(`${field}src or ${field}resource is needed`);
+  const thumb = item["thumb"];
+  if (typeof thumb === "string" && thumb.length <= THUMB_MAX && THUMB.test(thumb)) image.thumb = thumb;
+  const label = text(item["label"], `${field}label`, LABEL_LENGTH);
+  if (label) image.label = label;
+  const meta = text(item["meta"], `${field}meta`, CHIP_LENGTH);
+  if (meta) image.meta = meta;
+  const filename = text(item["filename"], `${field}filename`);
+  if (filename) image.filename = filename;
+  Object.assign(image, shape(item, field));
+  return image;
+}
+
+function parseGallery(value: Record<string, unknown>): GalleryConfig {
+  const given = value["items"];
+  if (!Array.isArray(given) || given.length === 0) throw new ConfigError("items must be a list of at least one picture");
+  const background = value["background"];
+  const config: { -readonly [K in keyof GalleryConfig]: GalleryConfig[K] } = {
+    version: 1,
+    kind: "gallery",
+    items: given.slice(0, GALLERY_MAX).map((item, index) => parseImage(item, index, "shows pictures")),
     background: BACKGROUNDS.includes(background as Background) ? (background as Background) : "checker",
   };
   const title = text(value["title"], "title");
@@ -263,10 +343,18 @@ export function findConfig(result: Readonly<Record<string, unknown>>): unknown {
   return undefined;
 }
 
-/** A file name for a video or a picture: its own, or the last part of its URL's path. */
-export function fileName(media: { readonly src: string; readonly filename?: string }, fallback = "video"): string {
+/** A file name for a video or a picture: its own, or the last part of its URL's (or resource's) path. */
+export function fileName(media: { readonly src?: string; readonly resource?: string; readonly filename?: string }, fallback = "video"): string {
   if (media.filename) return media.filename;
-  const last = new URL(media.src).pathname.split("/").filter(Boolean).pop();
+  const address = media.src ?? media.resource;
+  if (!address) return fallback;
+  let path: string;
+  try {
+    path = new URL(address).pathname;
+  } catch {
+    path = address;
+  }
+  const last = path.split("/").filter(Boolean).pop();
   try {
     return last ? decodeURIComponent(last) : fallback;
   } catch {
