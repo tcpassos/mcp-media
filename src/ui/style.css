@@ -241,3 +241,28 @@ body.full .cmp { border: 0; height: 100vh; display: flex; flex-direction: column
 .cmp.tiny .cmp-modes button .cmp-text { display: none; }
 .cmp.narrow .cmp-zoom:not(:has(.cmp-real:not([hidden]))) { display: none; }
 @media (prefers-reduced-motion: reduce) { .cmp * { transition: none !important; } }
+.cmp-file { color: var(--dim); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40%;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.cmp-full { flex: none; width: 38px; height: 38px; border-radius: 10px; }
+.cmp-full svg { width: 18px; height: 18px; }
+
+/* ===== The gallery ======================================================
+   Rows of pictures of even height, numbered; one opens large in the comparison's view. */
+.gal > .cmp { margin: 0 auto; }
+.gal-sheet[hidden], .gal > div[hidden] { display: none; }
+body.full .gal-sheet { height: 100vh; }
+.gal-grid { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: var(--screen); overflow-y: auto; align-content: flex-start; }
+.gal-tile { position: relative; padding: 0; border: 0; border-radius: 4px; overflow: hidden; cursor: zoom-in; flex: none;
+            background: #1a1a1e; outline-offset: -3px; }
+.gal-tile img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.gal-tile:hover img { opacity: .9; }
+.gal-tile.failed::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(45deg, #ffffff0d 0 6px, transparent 6px 12px); }
+.gal-tile.empty img { visibility: hidden; }
+.gal-n { position: absolute; top: 6px; left: 6px; box-shadow: 0 1px 3px #0008; }
+.gal-check { display: none; position: absolute; inset: 0; border-radius: 4px; box-shadow: inset 0 0 0 3px #fff; pointer-events: none; }
+.picking .gal-tile { cursor: pointer; }
+.picking .gal-tile:not(.picked) img { opacity: .55; }
+.gal-tile.picked .gal-check { display: block; }
+.gal-tile.picked .gal-n { background: var(--accent-a); color: #fff; }
+.cmp-act > button:disabled { opacity: .45; cursor: default; }
+.cmp-act > button.with-icon svg { width: 18px; height: 18px; }

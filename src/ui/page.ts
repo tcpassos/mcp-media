@@ -1,6 +1,7 @@
 import { ConfigError, findConfig, parseConfig, type MediaConfig } from "../core/config.js";
 import type { DisplayMode, Host, HostInfo, ToolResult } from "../host/host.js";
 import { mergeLook, type Look } from "../host/look.js";
+import type { ImageReader } from "./images.js";
 import { applyLook } from "./theme.js";
 import { wordsFor, type Words } from "./words.js";
 
@@ -17,6 +18,8 @@ export interface Context {
   /** The tallest the host lets the page be, when it says. */
   maxHeight: number | undefined;
   mode: DisplayMode;
+  /** Reads pictures that come as bytes from the server. */
+  images?: ImageReader;
 }
 
 /** One way of showing media: the player, the comparison. The page shows one at a time. */
@@ -39,6 +42,7 @@ export interface View<C extends MediaConfig = MediaConfig> {
 export interface Views {
   readonly video: View<Extract<MediaConfig, { kind: "video" }>>;
   readonly compare: View<Extract<MediaConfig, { kind: "compare" }>>;
+  readonly gallery: View<Extract<MediaConfig, { kind: "gallery" }>>;
 }
 
 /**
@@ -79,7 +83,7 @@ export class Page {
     window.addEventListener("keydown", (event) => this.shown?.key(event), true);
     new ResizeObserver(() => this.shown?.layout()).observe(document.body);
     const resized = new ResizeObserver(() => this.reportSize());
-    for (const view of [this.views.video, this.views.compare]) resized.observe(view.root);
+    for (const view of [this.views.video, this.views.compare, this.views.gallery]) resized.observe(view.root);
     resized.observe(this.statusLine);
 
     let info: HostInfo;
@@ -100,6 +104,7 @@ export class Page {
     context.mode = info.displayMode;
     this.views.video.relabel();
     this.views.compare.relabel();
+    this.views.gallery.relabel();
     if (!this.shown) this.status(context.words.waiting);
     else {
       this.shown.setMode(context.mode);
@@ -131,13 +136,14 @@ export class Page {
       this.status(`${words.noMedia}: ${error.message}`, true);
       return;
     }
-    const view: View = config.kind === "compare" ? (this.views.compare as View) : (this.views.video as View);
+    const view: View = config.kind === "compare" ? (this.views.compare as View)
+      : config.kind === "gallery" ? (this.views.gallery as View) : (this.views.video as View);
     if (this.shown && this.shown !== view) this.shown.hide();
     this.shown = view;
     this.erred = false;
     this.statusLine.hidden = true;
-    // Only the player has a way back from fullscreen: a comparison starts inline.
-    if (view === this.views.compare && this.context.mode === "fullscreen") {
+    // A new result starts inline: the player and a gallery's picture have their own way back from fullscreen.
+    if (view !== this.views.video && this.context.mode === "fullscreen") {
       this.context.host.requestDisplayMode("inline").then((mode) => {
         this.context.mode = mode;
         this.shown?.setMode(mode);

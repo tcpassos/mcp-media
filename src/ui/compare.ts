@@ -1,6 +1,7 @@
 import { fileName, type CompareConfig, type CompareImage, type CompareMode } from "../core/config.js";
 import type { DisplayMode } from "../host/host.js";
 import { icon, type IconName } from "./icons.js";
+import { showImage } from "./images.js";
 import type { Context, View } from "./page.js";
 import { INLINE_MAX_HEIGHT } from "./player.js";
 
@@ -34,6 +35,8 @@ interface Placed {
 
 interface Item extends CompareImage {
   readonly index: number;
+  /** Only the thumbnail came: the picture itself could not be read. */
+  reduced: boolean;
   /** null until the browser says; false when the picture did not load. */
   loaded: boolean | null;
   natural: number;
@@ -56,8 +59,18 @@ function h(tag: string, attributes: Record<string, string | false | undefined> =
   return element;
 }
 
+/** What a page that holds the comparison adds to it: the gallery opens one or more of its pictures here. */
+export interface CompareExtras {
+  /** A way back, as the first control and on Escape. */
+  readonly back?: { readonly label: string; readonly go: () => void };
+  /** For one picture: the one before or after it, on the arrows. */
+  readonly step?: (delta: -1 | 1) => void;
+  /** For one picture: a button for the whole window, when the chat program offers it. */
+  readonly full?: () => void;
+}
+
 /**
- * Two to four pictures, compared: a slider over two, side by side, swapping one for the
+ * One picture shown large, or two to four compared: a slider over two, side by side, swapping one for the
  * other, or a grid of three or four. One zoom and one centre for every picture, so the
  * same spot is seen in each. The page only shows: which picture the user keeps is said
  * in the chat, by the number on its label.
@@ -67,6 +80,7 @@ function h(tag: string, attributes: Record<string, string | false | undefined> =
  */
 export class Compare implements View<CompareConfig> {
   private config: CompareConfig | undefined;
+  private extras: CompareExtras = {};
   private items: Item[] = [];
   private aspect = 1;
   private mixed = false;
@@ -114,7 +128,13 @@ export class Compare implements View<CompareConfig> {
   }
 
   render(config: CompareConfig): void {
+    this.show(config, {});
+  }
+
+  /** Shows pictures with what a holding page adds. One picture is shown alone, with only the zoom. */
+  show(config: CompareConfig, extras: CompareExtras): void {
     this.config = config;
+    this.extras = extras;
     this.items = config.items.map((item, index) => this.item(item, index));
     this.measure();
     // The slider lays one picture over the other: pictures of different shapes go side by side.
@@ -122,6 +142,7 @@ export class Compare implements View<CompareConfig> {
     this.pair = this.items.length === 2 ? [0, 1] : null;
     this.fromGrid = false;
     this.picked = this.solo = null;
+    if (this.single) this.solo = 0;
     this.swapped = 0;
     this.split = 0.5;
     this.zoom = 1;
@@ -137,7 +158,7 @@ export class Compare implements View<CompareConfig> {
 
   private item(image: CompareImage, index: number): Item {
     const img = h("img", { alt: "", draggable: "false", decoding: "async" }) as HTMLImageElement;
-    const item: Item = { ...image, index, loaded: null, natural: 0, shape: image.width && image.height ? image.width / image.height : 0, img };
+    const item: Item = { ...image, index, reduced: false, loaded: null, natural: 0, shape: image.width && image.height ? image.width / image.height : 0, img };
     img.addEventListener("load", () => {
       if (this.items[index] !== item) return; // a later comparison took the page
       item.loaded = true;
@@ -159,7 +180,16 @@ export class Compare implements View<CompareConfig> {
       item.loaded = false;
       this.draw();
     });
-    img.src = image.src;
+    void showImage(img, image, this.context.images, () => this.items[index] === item).then((came) => {
+      if (this.items[index] !== item) return;
+      if (came === "none" && item.loaded !== false) {
+        item.loaded = false;
+        this.draw();
+      } else if (came === "reduced") {
+        item.reduced = true;
+        this.drawInfo();
+      }
+    });
     return item;
   }
 
@@ -176,6 +206,7 @@ export class Compare implements View<CompareConfig> {
 
   setMode(mode: DisplayMode): void {
     document.body.classList.toggle("full", mode === "fullscreen");
+    if (this.config && this.extras.full) this.drawControls(); // the button's icon follows the mode
     this.layout();
   }
 
@@ -186,6 +217,11 @@ export class Compare implements View<CompareConfig> {
     this.drawControls();
     this.drawInfo();
     this.layout();
+  }
+
+  /** One picture, shown alone with only the zoom. */
+  private get single(): boolean {
+    return this.items.length === 1;
   }
 
   /** Whether two pictures lie one over the other: the slider, or swapping. */
@@ -204,8 +240,12 @@ export class Compare implements View<CompareConfig> {
     return this.items.map((item) => item.index);
   }
 
+  private number(item: Item): number {
+    return item.number ?? item.index + 1;
+  }
+
   private name(item: Item): string {
-    return item.label ?? `${this.words.picture} ${item.index + 1}`;
+    return item.label ?? `${this.words.picture} ${this.number(item)}`;
   }
 
   private drawCells(): void {
@@ -224,7 +264,7 @@ export class Compare implements View<CompareConfig> {
     };
     const tag = (item: Item): HTMLElement =>
       h("div", { class: "cmp-tag" },
-        h("span", { class: "cmp-n" }, String(item.index + 1)),
+        h("span", { class: "cmp-n" }, String(this.number(item))),
         item.label ? h("span", { class: "cmp-label" }, item.label) : null,
         item.meta ? h("span", { class: "cmp-meta" }, item.meta) : null);
 
@@ -298,13 +338,24 @@ export class Compare implements View<CompareConfig> {
     this.hint?.remove();
     this.hint = null;
     this.scale = this.real = null;
+    const back = this.extras.back;
+    if (back && (this.inGrid || (!this.fromGrid && (this.solo === null || this.single)))) {
+      this.controls.append(this.button("cmp-chip cmp-glass", "previous", back.label, back.go));
+    }
     if (this.inGrid) {
       // The grid's one instruction stays on screen: it is how a pair is opened.
       this.hint = h("div", { class: "cmp-hint cmp-glass" }, this.picked === null ? words.pickTwo : words.pickSecond);
       this.screen.append(this.hint);
       return;
     }
-    if (this.solo !== null) {
+    if (this.single) {
+      const step = this.extras.step;
+      if (step) {
+        const steps = h("div", { class: "cmp-modes cmp-glass", role: "group" });
+        steps.append(this.button("cmp-icon", "previous", "", () => step(-1), words.previousPicture), this.button("cmp-icon", "next", "", () => step(1), words.nextPicture));
+        this.controls.append(steps);
+      }
+    } else if (this.solo !== null) {
       this.controls.append(this.button("cmp-chip cmp-glass", "previous", words.backToAll, () => this.setSolo(null)));
     } else {
       if (this.fromGrid) this.controls.append(this.button("cmp-chip cmp-glass", "previous", words.backToGrid, () => this.toGrid()));
@@ -328,6 +379,12 @@ export class Compare implements View<CompareConfig> {
     this.real = this.button("cmp-real", null, "100%", () => (this.zoom > 1.001 ? this.setZoom(1, 0.5, 0.5) : this.zoomToReal()), words.realSize);
     zoom.append(this.real);
     this.controls.append(zoom);
+    const full = this.extras.full;
+    if (full) {
+      const leave = this.context.mode === "fullscreen";
+      const button = this.button("cmp-icon cmp-glass cmp-full", leave ? "shrink" : "expand", "", full, leave ? words.leaveFullWindow : words.fullWindow);
+      this.controls.append(button);
+    }
   }
 
   private drawInfo(): void {
@@ -336,9 +393,13 @@ export class Compare implements View<CompareConfig> {
     this.info.replaceChildren();
     const names = h("div", { class: "cmp-names" }, h("strong", { class: "cmp-title" }, config.title ?? words.compare));
     if (config.subtitle) names.append(h("span", { class: "cmp-subtitle" }, config.subtitle));
-    this.info.append(names, h("span", { class: "cmp-note", role: "status" }));
-    const usable = this.items.filter((item) => item.loaded !== false);
-    const menuButton = (className: string, iconName: IconName, text: string, act: (item: Item) => void): HTMLElement => {
+    const reduced = this.shown.some((index) => this.items[index]?.reduced);
+    this.info.append(names, h("span", { class: "cmp-note", role: "status" }, reduced ? this.words.reduced : ""));
+    // Pictures that came as bytes have no address to download or open: the file is on the user's computer.
+    const usable = this.items.filter((item): item is Item & { src: string } => item.loaded !== false && item.src !== undefined);
+    const shown = this.shown.map((index) => this.items[index]!).filter((item) => !item.src);
+    if (shown.length === 1) this.info.append(h("span", { class: "cmp-file", title: fileName(shown[0]!, "image") }, fileName(shown[0]!, "image")));
+    const menuButton = (className: string, iconName: IconName, text: string, act: (item: Item & { src: string }) => void): HTMLElement => {
       const wrap = h("div", { class: "cmp-act" });
       const button = this.button(className, iconName, text, () => {
         if (usable.length === 1) {
@@ -350,7 +411,7 @@ export class Compare implements View<CompareConfig> {
         if (open) return;
         const menu = h("div", { class: "cmp-menu", role: "menu" });
         for (const item of usable) {
-          const entry = h("button", { type: "button", role: "menuitem" }, h("span", { class: "cmp-n" }, String(item.index + 1)), this.name(item));
+          const entry = h("button", { type: "button", role: "menuitem" }, h("span", { class: "cmp-n" }, String(this.number(item))), this.name(item));
           entry.addEventListener("click", () => {
             this.closeMenus();
             act(item);
@@ -388,13 +449,14 @@ export class Compare implements View<CompareConfig> {
     else this.note(this.words.linkFailed);
   }
 
-  private note(text: string): void {
+  /** A line beside the title, for five seconds, or until the next one when `ms` is 0. */
+  private note(text: string, ms = 5000): void {
     const note = this.info.querySelector(".cmp-note");
     if (!note) return;
     note.textContent = text;
-    setTimeout(() => {
+    if (ms) setTimeout(() => {
       if (note.textContent === text) note.textContent = "";
-    }, 5000);
+    }, ms);
   }
 
   private closeMenus(): void {
@@ -428,6 +490,8 @@ export class Compare implements View<CompareConfig> {
     // The controls follow the card's real width: in fullscreen it is the whole window.
     const shown = full ? room : width;
     this.root.classList.toggle("narrow", shown < 560);
+    // More buttons than room (a way back, steps): the short form of the controls.
+    if (this.controls.scrollWidth > this.controls.clientWidth + 1) this.root.classList.add("narrow");
     this.root.classList.toggle("tiny", shown < 400);
     this.clampCentre();
     const ratio = window.devicePixelRatio || 1;
@@ -756,15 +820,17 @@ export class Compare implements View<CompareConfig> {
       this.cellsBox.querySelector<HTMLElement>(`.cmp-cell[data-index="${index}"]`)?.focus();
       return;
     }
-    if (/^[1-4]$/.test(key) && Number(key) <= this.items.length) {
+    if (/^[1-4]$/.test(key) && Number(key) <= this.items.length && !this.single) {
       event.preventDefault();
       const index = Number(key) - 1;
       this.setSolo(this.solo === index ? null : index);
     } else if (key === "Escape") {
       if (this.root.querySelector(".cmp-menu")) this.closeMenus();
-      else if (this.solo !== null) this.setSolo(null);
+      else if (this.solo !== null && !this.single) this.setSolo(null);
       else if (this.fromGrid) this.toGrid();
       else if (this.picked !== null) this.pick(this.picked);
+      else if (this.extras.back) this.extras.back.go();
+      else if (this.context.mode === "fullscreen") this.extras.full?.();
     } else if (key === " " && this.pair && this.solo === null) {
       event.preventDefault();
       if (this.mode !== "blink") this.setView("blink");
@@ -782,6 +848,9 @@ export class Compare implements View<CompareConfig> {
       event.preventDefault();
       this.split = Math.min(1, Math.max(0, this.split + (key === "ArrowLeft" ? -0.05 : 0.05)));
       this.layout();
+    } else if ((key === "ArrowLeft" || key === "ArrowRight") && this.single && this.extras.step) {
+      event.preventDefault();
+      this.extras.step(key === "ArrowLeft" ? -1 : 1);
     }
   }
 }

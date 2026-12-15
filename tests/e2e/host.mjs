@@ -28,6 +28,11 @@ export function hostHtml(pageHtml, options) {
       } else if (msg.method === "ui/notifications/size-changed") {
         window.sizes.push(msg.params);
         if (window.mode === "inline") frame.style.height = msg.params.height + "px";
+      } else if (msg.method === "resources/read") {
+        if (options.ignoreReads) return;
+        const found = (options.resources || {})[msg.params.uri];
+        if (found) answer({ contents: [{ uri: msg.params.uri, ...found }] });
+        else send({ id: msg.id, error: { code: -32002, message: "no such resource" } });
       } else if (msg.id !== undefined) {
         answer({});
       }

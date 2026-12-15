@@ -103,3 +103,43 @@ describe("fileName", () => {
     expect(fileName({ src: "https://pod.example/" }, "image")).toBe("image");
   });
 });
+
+describe("parseConfig, pictures as bytes and a gallery", () => {
+  const thumb = "data:image/webp;base64,UklGRg==";
+  const bytes = (n: number, extra = {}) => ({ resource: `arthouse://image/g${n}`, thumb, label: `Seed ${n}`, ...extra });
+  const gallery = (items: unknown[], extra = {}) => parseAny({ version: 1, kind: "gallery", items, ...extra }) as import("../../src/core/config.js").GalleryConfig;
+
+  it("takes a picture by resource, with its thumbnail", () => {
+    const config = gallery([bytes(1)]);
+    expect(config.items[0]).toEqual({ kind: "image", resource: "arthouse://image/g1", thumb, label: "Seed 1" });
+    expect(config.background).toBe("checker");
+  });
+
+  it("needs src or resource, and a resource that is a URI", () => {
+    expect(() => gallery([{ label: "x" }])).toThrow(/resource is needed/);
+    expect(() => gallery([{ resource: "no scheme" }])).toThrow(/URI/);
+    expect(() => gallery([{ resource: 3 }])).toThrow(/URI/);
+    expect(() => gallery([])).toThrow(/at least one/);
+  });
+
+  it.each([
+    "data:image/svg+xml;base64,PHN2Zz4=", "https://pod.example/t.png", "data:image/png,raw", "javascript:alert(1)",
+    `data:image/png;base64,${"A".repeat(100_000)}`,
+  ])("drops a thumb it would not show: %s", (bad) => {
+    expect(gallery([bytes(1, { thumb: bad })]).items[0]!.thumb).toBeUndefined();
+  });
+
+  it("keeps the first 24 pictures", () => {
+    expect(gallery(Array.from({ length: 30 }, (_, i) => bytes(i))).items).toHaveLength(24);
+  });
+
+  it("compares pictures that come as bytes", () => {
+    const config = parseCompare({ version: 1, kind: "compare", items: [bytes(1), picture(2)] });
+    expect(config.items.map((item) => item.resource ?? item.src)).toEqual(["arthouse://image/g1", "https://pod.example/i/2.png"]);
+  });
+
+  it("names a resource's file by the last part of its path", () => {
+    expect(fileName({ resource: "arthouse://image/g7" }, "image")).toBe("g7");
+    expect(fileName({}, "image")).toBe("image");
+  });
+});

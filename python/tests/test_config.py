@@ -87,3 +87,33 @@ def test_picture_mistakes_show_here(bad):
         mcp_media.compare_image(**{"src": "https://pod.example/a.png", **bad})
     with pytest.raises(ValueError):
         mcp_media.compare_config([{"src": "https://pod.example/a.png"}, mcp_media.compare_image("https://pod.example/b.png")])
+
+
+def test_a_gallery_of_pictures_by_bytes():
+    thumb = mcp_media.data_url(b"\x89PNG....", "image/png")
+    image = mcp_media.gallery_image(resource="my-server://image/1", thumb=thumb, label="Seed 1", filename="a.png")
+    config = mcp_media.gallery_config([image], title="Renders")
+    assert config == {"version": 1, "kind": "gallery", "title": "Renders", "items": [
+        {"kind": "image", "resource": "my-server://image/1", "thumb": thumb, "label": "Seed 1", "filename": "a.png"}]}
+
+
+def test_a_picture_needs_src_or_resource_and_a_good_thumb():
+    with pytest.raises(ValueError, match="src or resource"):
+        mcp_media.gallery_image(label="x")
+    with pytest.raises(ValueError, match="URI"):
+        mcp_media.gallery_image(resource="no scheme")
+    with pytest.raises(ValueError, match="data_url"):
+        mcp_media.gallery_image(resource="s://i/1", thumb="https://x.example/t.png")
+    with pytest.raises(ValueError, match="one of"):
+        mcp_media.data_url(b"<svg/>", "image/svg+xml")
+    with pytest.raises(ValueError, match="smaller"):
+        mcp_media.data_url(b"x" * 70_000, "image/png")
+
+
+def test_a_gallery_takes_one_to_24_and_a_comparison_bytes_too():
+    with pytest.raises(ValueError, match="1 to 24"):
+        mcp_media.gallery_config([])
+    with pytest.raises(ValueError, match="1 to 24"):
+        mcp_media.gallery_config([mcp_media.gallery_image(resource=f"s://i/{n}") for n in range(25)])
+    pair = [mcp_media.compare_image(resource="s://i/1"), mcp_media.compare_image("https://x.example/2.png")]
+    assert [item.get("resource", item.get("src")) for item in mcp_media.compare_config(pair)["items"]] == ["s://i/1", "https://x.example/2.png"]
