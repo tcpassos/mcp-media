@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ConfigError, fileName, findConfig, parseConfig } from "../../src/core/config.js";
+import { ConfigError, fileName, findConfig, parseConfig as parseAny, type CompareConfig, type PlayerConfig } from "../../src/core/config.js";
 
 const base = { version: 1, src: "https://pod.example/media/a%20b.mp4?sig=x" };
+const parseConfig = (value: unknown) => parseAny(value) as PlayerConfig;
+const parseCompare = (value: unknown) => parseAny(value) as CompareConfig;
+const picture = (n: number, extra = {}) => ({ src: `https://pod.example/i/${n}.png`, label: `Seed ${n}`, ...extra });
+const compare = (count = 2, extra = {}) => ({ version: 1, kind: "compare", items: Array.from({ length: count }, (_, i) => picture(i + 1)), ...extra });
 
 describe("parseConfig", () => {
   it("fills what has a default", () => {
@@ -27,7 +31,7 @@ describe("parseConfig", () => {
 
   it("refuses another version or kind, and bad numbers", () => {
     expect(() => parseConfig({ ...base, version: 2 })).toThrow(/version 1/);
-    expect(() => parseConfig({ ...base, kind: "image" })).toThrow(/older/);
+    expect(() => parseConfig({ ...base, kind: "audio" })).toThrow(/older/);
     expect(() => parseConfig({ ...base, fps: 0 })).toThrow(ConfigError);
     expect(() => parseConfig({ ...base, chips: "a" })).toThrow(ConfigError);
   });
@@ -38,6 +42,47 @@ describe("parseConfig", () => {
 
   it("ignores fields it does not know", () => {
     expect(() => parseConfig({ ...base, retry_after: 2 })).not.toThrow();
+  });
+});
+
+describe("parseConfig, a comparison", () => {
+  it("fills what has a default", () => {
+    expect(parseCompare(compare())).toEqual({
+      version: 1, kind: "compare", mode: "slider", background: "checker",
+      items: [{ kind: "image", ...picture(1) }, { kind: "image", ...picture(2) }],
+    });
+    expect(parseCompare(compare(3)).mode).toBe("grid");
+  });
+
+  it("keeps what was given, trimmed and bounded", () => {
+    const config = parseCompare({
+      ...compare(2, { title: " Upscale ", subtitle: "4x", mode: "blink", background: "light" }),
+      items: [picture(1, { meta: " 320 × 320 ", width: 320, height: 320, filename: "a.png", label: "x".repeat(90) }), picture(2, { label: " " })],
+    });
+    expect([config.title, config.subtitle, config.mode, config.background]).toEqual(["Upscale", "4x", "blink", "light"]);
+    const [first, second] = config.items;
+    expect(first).toMatchObject({ meta: "320 × 320", width: 320, height: 320, filename: "a.png" });
+    expect(first?.label).toHaveLength(60);
+    expect(second?.label).toBeUndefined();
+  });
+
+  it("shows the first four, and falls back from a mode that cannot show them", () => {
+    expect(parseCompare(compare(6)).items).toHaveLength(4);
+    expect(parseCompare(compare(4, { mode: "slider" })).mode).toBe("grid");
+    expect(parseCompare(compare(2, { mode: "grid" })).mode).toBe("slider");
+    expect(parseCompare(compare(2, { mode: "zoom", background: "pink" }))).toMatchObject({ mode: "slider", background: "checker" });
+  });
+
+  it("refuses too few pictures, other kinds and bad links", () => {
+    expect(() => parseAny(compare(1))).toThrow(/at least 2/);
+    expect(() => parseAny({ ...compare(), items: "a" })).toThrow(ConfigError);
+    expect(() => parseAny({ ...compare(), items: [picture(1), { ...picture(2), kind: "video" }] })).toThrow(/compares pictures/);
+    expect(() => parseAny({ ...compare(), items: [picture(1), picture(2, { src: "javascript:alert(1)" })] })).toThrow(/items\[1\]\.src/);
+    expect(() => parseAny({ ...compare(), items: [picture(1), picture(2, { width: -1, height: 2 })] })).toThrow(ConfigError);
+  });
+
+  it("leaves a shape out when only half of it is given", () => {
+    expect(parseCompare({ ...compare(), items: [picture(1, { width: 10 }), picture(2)] }).items[0]?.width).toBeUndefined();
   });
 });
 
@@ -55,5 +100,6 @@ describe("fileName", () => {
     expect(fileName(parseConfig(base))).toBe("a b.mp4");
     expect(fileName(parseConfig({ ...base, filename: "x.mp4" }))).toBe("x.mp4");
     expect(fileName(parseConfig({ ...base, src: "https://pod.example/" }))).toBe("video");
+    expect(fileName({ src: "https://pod.example/" }, "image")).toBe("image");
   });
 });

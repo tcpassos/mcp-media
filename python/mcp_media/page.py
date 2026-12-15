@@ -24,8 +24,8 @@ def origin(url: str) -> str:
 
 
 def resource_meta(media_origins: list[str] | tuple[str, ...] = ()) -> dict[str, Any]:
-    """The `_meta` of the page's resource: the origins the page may load a video or a
-    poster from, which a chat program that follows MCP Apps puts in the page's content
+    """The `_meta` of the page's resource: the origins the page may load a video, a
+    poster or a picture from, which a chat program that follows MCP Apps puts in the page's content
     policy. Give origins, or whole URLs: only their origin is kept.
 
         {"ui": {"csp": {"resourceDomains": ["https://pod.example"]}}}

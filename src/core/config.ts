@@ -32,7 +32,45 @@ export interface PlayerConfig {
   readonly filename?: string;
 }
 
-/** The config as a server writes it: what `parseConfig` accepts. */
+/** One picture of a comparison. */
+export interface CompareImage {
+  readonly kind: "image";
+  /** The picture: an http or https URL. */
+  readonly src: string;
+  /** What tells it from the others: "Original", "Seed 42". The page numbers each picture too. */
+  readonly label?: string;
+  /** A short, quieter text beside the label, such as the size. */
+  readonly meta?: string;
+  /** The picture's size in pixels, so the page can take its shape before it loads. */
+  readonly width?: number;
+  readonly height?: number;
+  /** The file name to offer when the user downloads it. */
+  readonly filename?: string;
+}
+
+/** How a comparison is shown first: the user can change it. */
+export const COMPARE_MODES = ["slider", "side", "blink", "grid"] as const;
+export type CompareMode = (typeof COMPARE_MODES)[number];
+/** What is behind a picture, seen through its transparent parts. */
+export const BACKGROUNDS = ["checker", "dark", "light"] as const;
+export type Background = (typeof BACKGROUNDS)[number];
+
+/** Two to four pictures to compare, with one zoom for all of them. */
+export interface CompareConfig {
+  readonly version: 1;
+  readonly kind: "compare";
+  readonly title?: string;
+  readonly subtitle?: string;
+  readonly items: readonly CompareImage[];
+  /** Two pictures open in `mode` (`slider` by default); three or four open in a grid. */
+  readonly mode: CompareMode;
+  readonly background: Background;
+}
+
+/** Whatever the page shows: what `parseConfig` gives. */
+export type MediaConfig = PlayerConfig | CompareConfig;
+
+/** The config as a server writes it: what `parseConfig` accepts for a video. */
 export interface PlayerConfigMessage {
   version: 1;
   kind?: "video";
@@ -49,6 +87,25 @@ export interface PlayerConfigMessage {
   filename?: string;
 }
 
+/** The config as a server writes it: what `parseConfig` accepts for a comparison. */
+export interface CompareConfigMessage {
+  version: 1;
+  kind: "compare";
+  title?: string;
+  subtitle?: string;
+  items: {
+    kind?: "image";
+    src: string;
+    label?: string;
+    meta?: string;
+    width?: number;
+    height?: number;
+    filename?: string;
+  }[];
+  mode?: CompareMode;
+  background?: Background;
+}
+
 /** The key the config travels under, in `_meta` or in the tool's structured result. */
 export const CONFIG_KEY = "mcp-media";
 
@@ -56,6 +113,10 @@ export const CONFIG_KEY = "mcp-media";
 export const CHIPS_MAX = 6;
 const CHIP_LENGTH = 40;
 const TEXT_LENGTH = 200;
+const LABEL_LENGTH = 60;
+/** Fewest and most pictures compared. A server that sends more sees the first four. */
+export const COMPARE_MIN = 2;
+export const COMPARE_MAX = 4;
 
 export class ConfigError extends Error {}
 
@@ -94,11 +155,23 @@ function positive(value: unknown, field: string, most: number): number | undefin
 }
 
 /** Reads a config, or throws a `ConfigError` that says what is wrong with it. */
-export function parseConfig(value: unknown): PlayerConfig {
+export function parseConfig(value: unknown): MediaConfig {
   if (!isObject(value)) throw new ConfigError("the config must be an object");
   if (value["version"] !== 1) throw new ConfigError(`this page reads config version 1, not ${String(value["version"])}`);
   const kind = value["kind"] ?? "video";
-  if (kind !== "video") throw new ConfigError(`this page shows a video, not ${String(kind)}: it may be older than the server`);
+  if (kind === "video") return parseVideo(value);
+  if (kind === "compare") return parseCompare(value);
+  throw new ConfigError(`this page shows a video or a comparison, not ${String(kind)}: it may be older than the server`);
+}
+
+/** The width and height, when both are given and fit; neither otherwise. */
+function shape(value: Record<string, unknown>, field: string): { width?: number; height?: number } {
+  const width = positive(value["width"], `${field}width`, 100_000);
+  const height = positive(value["height"], `${field}height`, 100_000);
+  return width && height ? { width, height } : {};
+}
+
+function parseVideo(value: Record<string, unknown>): PlayerConfig {
   const chips = value["chips"] ?? [];
   if (!Array.isArray(chips)) throw new ConfigError("chips must be a list of text");
   const config: {
@@ -123,12 +196,45 @@ export function parseConfig(value: unknown): PlayerConfig {
   if (filename) config.filename = filename;
   const fps = positive(value["fps"], "fps", 1000);
   if (fps) config.fps = fps;
-  const width = positive(value["width"], "width", 100_000);
-  const height = positive(value["height"], "height", 100_000);
-  if (width && height) {
-    config.width = width;
-    config.height = height;
-  }
+  Object.assign(config, shape(value, ""));
+  return config;
+}
+
+function parseCompare(value: Record<string, unknown>): CompareConfig {
+  const given = value["items"];
+  if (!Array.isArray(given)) throw new ConfigError("items must be a list of pictures");
+  if (given.length < COMPARE_MIN) throw new ConfigError(`a comparison needs at least ${COMPARE_MIN} pictures`);
+  const items = given.slice(0, COMPARE_MAX).map((item, index): CompareImage => {
+    const field = `items[${index}].`;
+    if (!isObject(item)) throw new ConfigError(`items[${index}] must be an object`);
+    const kind = item["kind"] ?? "image";
+    if (kind !== "image") throw new ConfigError(`this page compares pictures, not ${String(kind)}: it may be older than the server`);
+    const image: { -readonly [K in keyof CompareImage]: CompareImage[K] } = { kind: "image", src: webUrl(item["src"], `${field}src`) };
+    const label = text(item["label"], `${field}label`, LABEL_LENGTH);
+    if (label) image.label = label;
+    const meta = text(item["meta"], `${field}meta`, CHIP_LENGTH);
+    if (meta) image.meta = meta;
+    const filename = text(item["filename"], `${field}filename`);
+    if (filename) image.filename = filename;
+    Object.assign(image, shape(item, field));
+    return image;
+  });
+  const asked = value["mode"];
+  const fits = (mode: unknown): mode is CompareMode =>
+    COMPARE_MODES.includes(mode as CompareMode) && (items.length === 2 ? mode !== "grid" : mode === "grid");
+  const background = value["background"];
+  const config: { -readonly [K in keyof CompareConfig]: CompareConfig[K] } = {
+    version: 1,
+    kind: "compare",
+    items,
+    // A mode that cannot show this many pictures falls back, rather than refusing them.
+    mode: fits(asked) ? asked : items.length === 2 ? "slider" : "grid",
+    background: BACKGROUNDS.includes(background as Background) ? (background as Background) : "checker",
+  };
+  const title = text(value["title"], "title");
+  if (title) config.title = title;
+  const subtitle = text(value["subtitle"], "subtitle");
+  if (subtitle) config.subtitle = subtitle;
   return config;
 }
 
@@ -157,13 +263,13 @@ export function findConfig(result: Readonly<Record<string, unknown>>): unknown {
   return undefined;
 }
 
-/** A file name for the video: the config's, or the last part of its URL's path. */
-export function fileName(config: PlayerConfig): string {
-  if (config.filename) return config.filename;
-  const last = new URL(config.src).pathname.split("/").filter(Boolean).pop();
+/** A file name for a video or a picture: its own, or the last part of its URL's path. */
+export function fileName(media: { readonly src: string; readonly filename?: string }, fallback = "video"): string {
+  if (media.filename) return media.filename;
+  const last = new URL(media.src).pathname.split("/").filter(Boolean).pop();
   try {
-    return last ? decodeURIComponent(last) : "video";
+    return last ? decodeURIComponent(last) : fallback;
   } catch {
-    return last ?? "video";
+    return last ?? fallback;
   }
 }

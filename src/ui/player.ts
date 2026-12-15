@@ -1,11 +1,10 @@
-import { ConfigError, fileName, findConfig, parseConfig, type PlayerConfig } from "../core/config.js";
+import { fileName, type PlayerConfig } from "../core/config.js";
 import { clock, frameAt, frameCount, frameTime, SPEEDS, videoHeight } from "../core/time.js";
-import type { DisplayMode, Host, HostInfo, ToolResult } from "../host/host.js";
-import { mergeLook, type Look } from "../host/look.js";
+import type { DisplayMode } from "../host/host.js";
 import type { Dom } from "./dom.js";
 import { icon } from "./icons.js";
-import { applyLook } from "./theme.js";
-import { speedLabel, wordsFor, type Words } from "./words.js";
+import type { Context, View } from "./page.js";
+import { speedLabel } from "./words.js";
 
 /** The tallest the video gets inline, whatever its shape: a portrait clip stays on screen. */
 export const INLINE_MAX_HEIGHT = 560;
@@ -21,13 +20,8 @@ export function mimeOf(name: string): string {
 }
 
 /** The player: one video from the config of the tool that opened the page. */
-export class Player {
-  private info: HostInfo | undefined;
-  private look: Look = {};
-  private words: Words = wordsFor(undefined);
+export class Player implements View<PlayerConfig> {
   private config: PlayerConfig | undefined;
-  private mode: DisplayMode = "inline";
-  private maxHeight: number | undefined;
   private aspect = 16 / 9;
   private seeking = false;
   private idleTimer: ReturnType<typeof setTimeout> | undefined;
@@ -37,44 +31,31 @@ export class Player {
   private openTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
-    private readonly host: Host,
+    private readonly context: Context,
     private readonly dom: Dom,
-  ) {}
-
-  async start(): Promise<void> {
-    // Listen before the handshake: the tool result may follow it at once.
-    this.host.onToolResult((result) => this.show(result));
-    this.host.onToolCancelled?.(() => {
-      if (!this.config) this.status(this.words.cancelled);
-    });
-    this.host.onDisplayMode((mode) => this.setMode(mode));
-    this.host.onLook?.((change) => {
-      this.look = mergeLook(this.look, change);
-      applyLook(document.documentElement, this.look);
-    });
-    this.host.onMaxHeight?.((height) => {
-      this.maxHeight = height;
-      this.layout();
-    });
+  ) {
     this.wire();
-    new ResizeObserver(() => this.layout()).observe(document.body);
-    new ResizeObserver(() => this.reportSize()).observe(this.dom.app);
-    try {
-      this.info = await this.host.connect();
-    } catch (error) {
-      this.status(error instanceof Error ? error.message : String(error));
-      return;
-    }
-    this.look = this.info.look ?? {};
-    applyLook(document.documentElement, this.look);
-    this.words = wordsFor(this.info.locale ?? navigator.language);
-    document.documentElement.lang = /^pt\b/i.test(this.info.locale ?? navigator.language) ? "pt" : "en";
-    this.maxHeight = this.info.maxHeight;
-    this.mode = this.info.displayMode;
+  }
+
+  get root(): HTMLElement {
+    return this.dom.app;
+  }
+
+  private get words() {
+    return this.context.words;
+  }
+
+  private get host() {
+    return this.context.host;
+  }
+
+  relabel(): void {
     this.label();
-    if (!this.config) this.status(this.words.waiting);
-    else this.layout();
-    this.reportSize();
+  }
+
+  hide(): void {
+    this.dom.video.pause();
+    this.dom.app.hidden = true;
   }
 
   /** Puts the words and icons on the buttons, in the user's language. */
@@ -94,7 +75,7 @@ export class Player {
     dom.speeds.setAttribute("aria-label", words.speed);
     dom.speeds.replaceChildren(...SPEEDS.map((speed) => {
       const button = document.createElement("button");
-      button.textContent = speedLabel(speed, this.info?.locale ?? navigator.language);
+      button.textContent = speedLabel(speed, this.context.locale);
       button.dataset["speed"] = String(speed);
       button.title = `${words.speed} ${button.textContent}`;
       button.addEventListener("click", () => this.setSpeed(speed));
@@ -107,42 +88,10 @@ export class Player {
     this.paintState();
   }
 
-  /** The config of a tool result, or what is wrong with it, on the page. */
-  private show(result: ToolResult): void {
-    if (result.isError) {
-      const block = result.content?.find((c) => c.type === "text");
-      this.status(block?.text ?? this.words.noVideo);
-      return;
-    }
-    const found = findConfig(result as Record<string, unknown>);
-    if (found === undefined) {
-      // A tool that answered in words only (not ready yet, no address): the assistant says why.
-      if (!this.config) this.status(this.words.nothing);
-      return;
-    }
-    try {
-      this.render(parseConfig(found));
-    } catch (error) {
-      if (!(error instanceof ConfigError)) throw error;
-      this.status(`${this.words.noVideo}: ${error.message}`);
-    }
-  }
-
-  private status(text: string): void {
-    this.dom.status.textContent = text;
-    this.dom.status.hidden = false;
-    if (!this.dom.app.hidden) {
-      this.dom.video.pause();
-      this.dom.app.hidden = true;
-    }
-    this.reportSize();
-  }
-
-  private render(config: PlayerConfig): void {
+  render(config: PlayerConfig): void {
     const { dom } = this;
     const same = this.config?.src === config.src;
     this.config = config;
-    dom.status.hidden = true;
     dom.app.hidden = false;
 
     dom.chips.replaceChildren(...config.chips.map((chip) => {
@@ -156,8 +105,8 @@ export class Player {
     dom.badge.hidden = !config.title;
     dom.open.href = config.src;
     dom.open.hidden = false;
-    dom.download.hidden = !this.info?.downloadFile;
-    dom.expand.hidden = !this.info?.availableDisplayModes.includes("fullscreen");
+    dom.download.hidden = !this.context.info?.downloadFile;
+    dom.expand.hidden = !this.context.info?.availableDisplayModes.includes("fullscreen");
 
     if (config.width && config.height) this.aspect = config.width / config.height;
     const video = dom.video;
@@ -182,8 +131,6 @@ export class Player {
       video.load();
     }
     this.label();
-    this.setMode(this.mode);
-    this.layout();
     this.paintTime();
   }
 
@@ -217,7 +164,7 @@ export class Player {
       if (!this.config) return;
       event.preventDefault();
       const src = this.config.src;
-      if (this.info?.openLinks) {
+      if (this.context.info?.openLinks) {
         this.host.openLink(src).catch(() => this.note(this.words.linkFailed));
         return;
       }
@@ -279,10 +226,9 @@ export class Player {
     });
     video.addEventListener("pause", () => dom.screen.classList.remove("idle"));
 
-    window.addEventListener("keydown", (event) => this.key(event), true);
   }
 
-  private key(event: KeyboardEvent): void {
+  key(event: KeyboardEvent): void {
     if (!this.config || event.ctrlKey || event.metaKey || event.altKey) return;
     const target = event.target as HTMLElement | null;
     const arrow = event.key.startsWith("Arrow");
@@ -360,7 +306,7 @@ export class Player {
   }
 
   private async toggleFull(): Promise<void> {
-    const want: DisplayMode = this.mode === "fullscreen" ? "inline" : "fullscreen";
+    const want: DisplayMode = this.context.mode === "fullscreen" ? "inline" : "fullscreen";
     try {
       this.setMode(await this.host.requestDisplayMode(want));
     } catch {
@@ -368,8 +314,8 @@ export class Player {
     }
   }
 
-  private setMode(mode: DisplayMode): void {
-    this.mode = mode;
+  setMode(mode: DisplayMode): void {
+    this.context.mode = mode;
     const full = mode === "fullscreen";
     document.body.classList.toggle("full", full);
     this.dom.expand.innerHTML = icon(full ? "shrink" : "expand");
@@ -380,26 +326,17 @@ export class Player {
   }
 
   /** The video's height inline: its shape at this width, within the host's room and ours. */
-  private layout(): void {
+  layout(): void {
     const { dom } = this;
     if (dom.app.hidden) return;
-    if (this.mode === "fullscreen") {
+    if (this.context.mode === "fullscreen") {
       dom.screen.style.height = "";
     } else {
-      const room = this.maxHeight ? this.maxHeight - dom.info.offsetHeight - 2 : Infinity;
+      const room = this.context.maxHeight ? this.context.maxHeight - dom.info.offsetHeight - 2 : Infinity;
       const height = videoHeight(dom.app.clientWidth, this.aspect, Math.min(INLINE_MAX_HEIGHT, room));
       dom.screen.style.height = `${height}px`;
     }
     dom.screen.classList.toggle("small", dom.screen.clientHeight < 260);
-  }
-
-  private reportSize(): void {
-    if (!this.info) return; // before the handshake the host is not listening
-    const shown = this.dom.app.hidden ? this.dom.status : this.dom.app;
-    const box = shown.getBoundingClientRect();
-    if (this.mode !== "fullscreen") {
-      this.host.notifySize({ width: Math.ceil(box.width), height: Math.ceil(box.height) });
-    }
   }
 
   private failed(): void {

@@ -1,9 +1,10 @@
 # mcp-media
 
 Media inside the chat: your MCP server sends a video, and the user watches it in the
-conversation, with a player made for looking closely at generated clips. It is an
+conversation, with a player made for looking closely at generated clips; or it sends two
+to four pictures, and the user compares them side by side, with one zoom for all. It is an
 [MCP App](https://modelcontextprotocol.io/extensions/apps/overview): one HTML file of
-about 30 KB, with no dependencies, that any MCP server can serve.
+about 55 KB, with no dependencies, that any MCP server can serve.
 
 **[Try it in the browser](https://tcpassos.github.io/mcp-media/)**: the page with a
 stand-in chat around it, nothing to install.
@@ -28,9 +29,30 @@ stand-in chat around it, nothing to install.
 Text from your server is shown as text, never as HTML, and the page loads a video or a
 poster only from an `http` or `https` URL.
 
-Video is the first kind of media. Pictures sent as bytes (for a server with no public
-address, such as one that runs on the user's computer) are the next: the config has a
-`kind` for that.
+## Compare pictures
+
+The same page compares two to four pictures: an upscale against its original, an edit
+against the picture before it, seeds, models, LoRA strengths, a cut-out. Give the config
+`"kind": "compare"` (see [below](#the-config-of-a-comparison)).
+
+- Two pictures open with a slider: one over the other, and a bar to drag. Side by side,
+  and Swap (one at a time, swapped with a click or `Space`), are a click away.
+- Three or four open in a grid. Selecting two opens them on the slider.
+- One zoom and one centre for every picture, so the same spot is seen in each: `Ctrl`
+  (or `⌘`) and the wheel, a pinch, the buttons, `+` and `-`. The wheel alone scrolls the
+  chat. The zoom shows the real scale of the largest picture, and one button goes to its
+  real size and back. Close up, pixels are shown hard: smoothing hides what an upscale did.
+- Transparent parts show a checkerboard, only where the picture is.
+- Each picture has a number on its label. The page only shows: which picture the user
+  keeps, they say in the chat ("the 2"), so tell the model in your tool's text which
+  picture each number is.
+- Download and Open in new tab, for one picture or a choice of them. A picture that does
+  not load (a signed link that expired) says so, and the others stay.
+- The screen takes the pictures' shape, never taller than 560 pixels inline; past that
+  the card narrows to the pictures instead of leaving bars beside them.
+
+Pictures sent as bytes (for a server with no public address, such as one that runs on
+the user's computer) are not there yet; videos to compare will come too.
 
 ## How it works
 
@@ -70,6 +92,20 @@ def play_video(video_id: str) -> CallToolResult:
         title="Wan 2.2 · image to video", subtitle="seed 264244520",
         chips=["5.1 s", "832 × 480", "16 fps"], fps=16, width=832, height=480)
     text, meta = mcp_media.tool_result(config, message="The video is on screen.")
+    return CallToolResult(content=[TextContent(type="text", text=text)], meta=meta)
+```
+
+To compare pictures:
+
+```python
+@mcp.tool(meta={"ui": {"resourceUri": "ui://my-server/media"}}, structured_output=False)
+def compare_images(ids: list[str]) -> CallToolResult:
+    config = mcp_media.compare_config(
+        [mcp_media.compare_image(f"https://media.example/i/{i}.png", f"Seed {i}") for i in ids],
+        title="Variations", subtitle="same prompt")
+    text, meta = mcp_media.tool_result(
+        config, pictures={str(n): i for n, i in enumerate(ids, 1)},
+        message="The pictures are on screen, numbered. Wait for the user to say which to keep.")
     return CallToolResult(content=[TextContent(type="text", text=text)], meta=meta)
 ```
 
@@ -114,7 +150,34 @@ Answer the tool with the config in `_meta["mcp-media"]`:
 | `loop` | Default `true`. |
 | `filename` | The name offered on download. Default: the last part of the URL's path. |
 
-[`schema/config.schema.json`](schema/config.schema.json) is the full description.
+### The config of a comparison
+
+```json
+{
+  "version": 1,
+  "kind": "compare",
+  "title": "Upscale 2x",
+  "subtitle": "4x-UltraSharp",
+  "items": [
+    { "src": "https://media.example/i/11.png", "label": "Original", "meta": "320 × 320", "width": 320, "height": 320 },
+    { "src": "https://media.example/i/12.png", "label": "Upscale 2x", "meta": "640 × 640", "width": 640, "height": 640 }
+  ]
+}
+```
+
+| | |
+|---|---|
+| `items` | Required. 2 to 4 pictures, numbered in this order. A page given more shows the first four. |
+| `items[].src` | Required. The picture, at an `http` or `https` URL. |
+| `items[].label` | What tells it from the others. Up to 60 characters. |
+| `items[].meta` | A short, quieter text beside the label, such as the size. |
+| `items[].width`, `items[].height` | Its shape before it loads. Both or neither. |
+| `items[].filename` | The name offered on download. |
+| `title`, `subtitle` | Under the pictures. |
+| `mode` | How it opens. Two pictures: `slider` (default), `side` or `blink`. Three or four: `grid`. |
+| `background` | What shows through transparent parts: `checker` (default), `dark` or `light`. |
+
+[`schema/config.schema.json`](schema/config.schema.json) is the full description of both.
 
 **Where the config goes.** The page reads it from the result of the tool that opened
 it, under `"mcp-media"`, in this order: `_meta`, `structuredContent`, a JSON text
@@ -160,7 +223,7 @@ play are in `tests/fixtures`, made by `tests/fixtures/make.py`.
 ```
 src/core/     the config, and time and frames (no DOM)
 src/host/     the program that shows the page: `Host`, and MCP Apps over postMessage
-src/ui/       the player, its words in each language, its icons and style
+src/ui/       the page, the player and the comparison, their words in each language, icons and style
 python/       the page and the config for a Python server
 ```
 

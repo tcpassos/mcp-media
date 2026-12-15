@@ -7,12 +7,14 @@
     def media_page() -> str:
         return mcp_media.page()
 
-Answer the tool that opens it with `tool_result(video_config(...))`.
+Answer the tool that opens it with `tool_result(video_config(...))` to play a video, or
+`tool_result(compare_config([compare_image(...), ...]))` to compare pictures.
 """
-from mcp_media.config import CHIPS_MAX, CONFIG_KEY, tool_result, video_config
+from mcp_media.config import (BACKGROUNDS, CHIPS_MAX, COMPARE_MAX, COMPARE_MIN, COMPARE_MODES, CONFIG_KEY,
+                              compare_config, compare_image, tool_result, video_config)
 from mcp_media.page import RESOURCE_MIME, origin, page, resource_meta
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
-__all__ = ["CHIPS_MAX", "CONFIG_KEY", "RESOURCE_MIME", "origin", "page", "resource_meta", "tool_result",
-           "video_config"]
+__all__ = ["BACKGROUNDS", "CHIPS_MAX", "COMPARE_MAX", "COMPARE_MIN", "COMPARE_MODES", "CONFIG_KEY", "RESOURCE_MIME",
+           "compare_config", "compare_image", "origin", "page", "resource_meta", "tool_result", "video_config"]

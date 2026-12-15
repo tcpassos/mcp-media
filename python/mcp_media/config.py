@@ -88,6 +88,102 @@ def video_config(
     return config
 
 
+#: Fewest and most pictures a comparison shows.
+COMPARE_MIN, COMPARE_MAX = 2, 4
+#: How a comparison opens, and what is seen through transparent parts of a picture.
+COMPARE_MODES = ("slider", "side", "blink", "grid")
+BACKGROUNDS = ("checker", "dark", "light")
+_LABEL_LENGTH, _META_LENGTH = 60, 40
+
+
+def _text(value: str | None, field: str, most: int) -> str | None:
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError(f"{field} must be text")
+    value = value.strip()
+    if len(value) > most:
+        raise ValueError(f"{field} is longer than {most} characters")
+    return value or None
+
+
+def compare_image(
+    src: str,
+    label: str | None = None,
+    *,
+    meta: str | None = None,
+    width: int | None = None,
+    height: int | None = None,
+    filename: str | None = None,
+) -> dict[str, Any]:
+    """One picture of a comparison, for `compare_config`.
+
+    `src` is the picture, at an http or https URL the user's browser can reach (name its
+    origin with `resource_meta`). `label` tells it from the others ("Original",
+    "Seed 42"); the page also numbers every picture, so the user can answer "the 2" in
+    the chat. `meta` is a short, quieter text beside the label, such as the size.
+    `width` and `height` give the page its shape before it loads. `filename` is the name
+    offered on download.
+    """
+    _web_url(src, "src")
+    image: dict[str, Any] = {"kind": "image", "src": src}
+    for key, value, most in (("label", label, _LABEL_LENGTH), ("meta", meta, _META_LENGTH), ("filename", filename, 200)):
+        kept = _text(value, key, most)
+        if kept:
+            image[key] = kept
+    if (width is None) != (height is None):
+        raise ValueError("give width and height together")
+    if width is not None and height is not None:
+        _positive(width, "width", 100_000)
+        _positive(height, "height", 100_000)
+        image["width"], image["height"] = width, height
+    return image
+
+
+def compare_config(
+    images: list[dict[str, Any]],
+    *,
+    title: str | None = None,
+    subtitle: str | None = None,
+    mode: str | None = None,
+    background: str = "checker",
+) -> dict[str, Any]:
+    """A config for the page to compare two to four pictures, each made with
+    `compare_image`: one zoom and one centre for all of them, so the same spot is seen
+    in each.
+
+    `mode` is how it opens: `slider` (one picture over the other, with a bar to drag;
+    the default for two), `side` (side by side), `blink` (one at a time, swapped with a
+    click) or `grid` (the default, and the only one, for three or four). `background`
+    is what shows through transparent parts: `checker` (default), `dark` or `light`.
+
+    The page only shows the pictures. Which one the user keeps, they say in the chat;
+    tell the model in the tool's text which picture each number is.
+    """
+    if not isinstance(images, (list, tuple)) or not COMPARE_MIN <= len(images) <= COMPARE_MAX:
+        raise ValueError(f"give {COMPARE_MIN} to {COMPARE_MAX} pictures")
+    for index, image in enumerate(images):
+        if not isinstance(image, dict) or image.get("kind") != "image":
+            raise ValueError(f"images[{index}] must come from compare_image")
+    count = len(images)
+    if mode is None:
+        mode = "slider" if count == 2 else "grid"
+    if mode not in COMPARE_MODES:
+        raise ValueError(f"mode must be one of {', '.join(COMPARE_MODES)}")
+    if (mode == "grid") != (count > 2):
+        raise ValueError("two pictures open in slider, side or blink; three or four in grid")
+    if background not in BACKGROUNDS:
+        raise ValueError(f"background must be one of {', '.join(BACKGROUNDS)}")
+    config: dict[str, Any] = {"version": 1, "kind": "compare", "items": [dict(image) for image in images], "mode": mode}
+    if background != "checker":
+        config["background"] = background
+    for key, value in (("title", title), ("subtitle", subtitle)):
+        kept = _text(value, key, 200)
+        if kept:
+            config[key] = kept
+    return config
+
+
 def tool_result(config: dict[str, Any], **told: Any) -> tuple[str, dict[str, Any]]:
     """The two halves of the answer of the tool that opens the page: the JSON text of
     its result and its `_meta`.

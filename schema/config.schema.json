@@ -2,23 +2,193 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/tcpassos/mcp-media/schema/config.schema.json",
   "title": "mcp-media config",
-  "description": "What a server sends the mcp-media page, under the key \"mcp-media\" in the _meta of the result of the tool that opens it. The page ignores fields it does not know.",
-  "type": "object",
-  "required": ["version", "src"],
-  "properties": {
-    "version": { "const": 1 },
-    "kind": { "const": "video", "description": "What the page shows. Default video; other kinds may come in later versions of the page." },
-    "src": { "type": "string", "format": "uri", "pattern": "^https?://", "description": "The video. Name its origin in the page resource's _meta.ui.csp.resourceDomains." },
-    "poster": { "type": "string", "format": "uri", "pattern": "^https?://", "description": "A picture shown before the video plays." },
-    "title": { "type": "string", "maxLength": 200 },
-    "subtitle": { "type": "string", "maxLength": 200 },
-    "chips": { "type": "array", "items": { "type": "string", "maxLength": 40 }, "maxItems": 6, "description": "Short labels over the top of the video." },
-    "fps": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000, "description": "Frames a second: the page then shows the frame and steps one at a time." },
-    "width": { "type": "number", "exclusiveMinimum": 0, "maximum": 100000, "description": "The video's width in pixels, with height: its shape before it loads." },
-    "height": { "type": "number", "exclusiveMinimum": 0, "maximum": 100000 },
-    "audio": { "type": "boolean", "default": false, "description": "Whether the video has sound. Only then is there a sound button." },
-    "loop": { "type": "boolean", "default": true },
-    "filename": { "type": "string", "maxLength": 200, "description": "The name offered on download. Default: the last part of the URL's path." }
-  },
-  "dependentRequired": { "width": ["height"], "height": ["width"] }
+  "description": "What a server sends the mcp-media page, under the key \"mcp-media\" in the _meta of the result of the tool that opens it: a video to play, or pictures to compare. The page ignores fields it does not know.",
+  "oneOf": [
+    {
+      "title": "A video",
+      "type": "object",
+      "required": [
+        "version",
+        "src"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "kind": {
+          "const": "video",
+          "description": "A video. The default when kind is left out."
+        },
+        "src": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https?://",
+          "description": "The video. Name its origin in the page resource's _meta.ui.csp.resourceDomains."
+        },
+        "poster": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https?://",
+          "description": "A picture shown before the video plays."
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "chips": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "maxItems": 6,
+          "description": "Short labels over the top of the video."
+        },
+        "fps": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000,
+          "description": "Frames a second: the page then shows the frame and steps one at a time."
+        },
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100000,
+          "description": "The video's width in pixels, with height: its shape before it loads."
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100000
+        },
+        "audio": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether the video has sound. Only then is there a sound button."
+        },
+        "loop": {
+          "type": "boolean",
+          "default": true
+        },
+        "filename": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "The name offered on download. Default: the last part of the URL's path."
+        }
+      },
+      "dependentRequired": {
+        "width": [
+          "height"
+        ],
+        "height": [
+          "width"
+        ]
+      }
+    },
+    {
+      "title": "A comparison of two to four pictures",
+      "type": "object",
+      "required": [
+        "version",
+        "kind",
+        "items"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "kind": {
+          "const": "compare"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "items": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "required": [
+              "src"
+            ],
+            "properties": {
+              "kind": {
+                "const": "image",
+                "default": "image"
+              },
+              "src": {
+                "type": "string",
+                "format": "uri",
+                "pattern": "^https?://",
+                "description": "The picture. Name its origin in the page resource's _meta.ui.csp.resourceDomains."
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 60,
+                "description": "What tells it from the others. The page also numbers every picture, so the user can answer by number in the chat."
+              },
+              "meta": {
+                "type": "string",
+                "maxLength": 40,
+                "description": "A short, quieter text beside the label, such as the size."
+              },
+              "width": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 100000,
+                "description": "The picture's width in pixels, with height: its shape before it loads."
+              },
+              "height": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 100000
+              },
+              "filename": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "The name offered on download. Default: the last part of the URL's path."
+              }
+            },
+            "dependentRequired": {
+              "width": [
+                "height"
+              ],
+              "height": [
+                "width"
+              ]
+            }
+          },
+          "description": "The pictures, in order: the page numbers them 1 to 4. A page given more shows the first four."
+        },
+        "mode": {
+          "enum": [
+            "slider",
+            "side",
+            "blink",
+            "grid"
+          ],
+          "description": "How it opens. Two pictures: slider (default), side or blink. Three or four: grid. A mode that cannot show the pictures falls back to the default."
+        },
+        "background": {
+          "enum": [
+            "checker",
+            "dark",
+            "light"
+          ],
+          "default": "checker",
+          "description": "What shows through transparent parts of a picture."
+        }
+      }
+    }
+  ]
 }
