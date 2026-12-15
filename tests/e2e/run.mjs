@@ -287,6 +287,18 @@ await scenario("compares two pictures with a slider, narrowing to them", { sandb
   assert.equal(await app.locator(".cmp-act .ghost").count(), 0);
 });
 
+await scenario("keeps the controls whole beside tall pictures", { toolResult: result(pictures({ items: [
+  { src: `${ORIGIN}/small.png`, label: "A", width: 40, height: 160 },
+  { src: `${ORIGIN}/large.png`, label: "B", width: 40, height: 160 },
+] })) }, async ({ app }) => {
+  await waitLoaded(app);
+  const card = await app.locator("#compare").boundingBox();
+  assert.ok(card.width >= 419, `card ${card.width}`);
+  for (const box of await app.locator(".cmp-controls > *").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()))) {
+    assert.ok(box.right <= card.x + card.width + 1 && box.left >= card.x - 1, `control ${JSON.stringify(box)} in card ${card.x}..${card.x + card.width}`);
+  }
+});
+
 await scenario("zooms every picture on the same spot", { toolResult: result(pictures()) }, async ({ page, app }) => {
   await waitLoaded(app);
   assert.equal(await app.locator(".cmp-real").isHidden(), true, "at fit the pictures are shown larger than real: no 100%");

@@ -4,6 +4,8 @@ import { icon, type IconName } from "./icons.js";
 import type { Context, View } from "./page.js";
 import { INLINE_MAX_HEIGHT } from "./player.js";
 
+/** The narrowest the card gets by fitting a tall picture: what the controls over it need. */
+const MIN_CARD_WIDTH = 420;
 /** How long the pointer may rest before the controls step aside. */
 const IDLE_MS = 2500;
 /** Past this many screen pixels for one pixel of the picture, pixels are shown hard. */
@@ -418,11 +420,15 @@ export class Compare implements View<CompareConfig> {
       // Past the most it may be, the card narrows to the pictures rather than leave black bars beside them.
       height = tallest;
       width = Math.min(room, Math.round(((tallest - (rows - 1) * GAP) / rows) * this.aspect * columns + (columns - 1) * GAP));
+      // Never so narrow that the controls over the picture stop fitting: past that, bars beside it.
+      width = Math.max(width, Math.min(room, MIN_CARD_WIDTH));
     }
     this.root.style.maxWidth = width < room && !full ? `${width}px` : "";
     this.screen.style.height = `${Math.max(Math.min(160, tallest), Math.floor(height))}px`;
-    this.root.classList.toggle("narrow", width < 560);
-    this.root.classList.toggle("tiny", width < 400);
+    // The controls follow the card's real width: in fullscreen it is the whole window.
+    const shown = full ? room : width;
+    this.root.classList.toggle("narrow", shown < 560);
+    this.root.classList.toggle("tiny", shown < 400);
     this.clampCentre();
     const ratio = window.devicePixelRatio || 1;
     for (const { element, tags } of this.cells) {

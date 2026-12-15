@@ -238,4 +238,6 @@ body.full .cmp { border: 0; height: 100vh; display: flex; flex-direction: column
 .cmp.narrow .cmp-chip { padding: 0 9px; }
 .cmp.narrow .cmp-act > button { padding: 8px 10px; }
 .cmp.tiny .cmp-meta { display: none; }
+.cmp.tiny .cmp-modes button .cmp-text { display: none; }
+.cmp.narrow .cmp-zoom:not(:has(.cmp-real:not([hidden]))) { display: none; }
 @media (prefers-reduced-motion: reduce) { .cmp * { transition: none !important; } }
