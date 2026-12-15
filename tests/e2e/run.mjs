@@ -19,10 +19,15 @@ const server = createServer((request, response) => {
   const name = new URL(request.url, "http://x").pathname.slice(1);
   let body;
   try {
-    if (!/^[a-z]+\.webm$/.test(name)) throw new Error("no");
+    if (!/^[a-z]+\.(webm|png)$/.test(name)) throw new Error("no");
     body = readFileSync(new URL(`../fixtures/${name}`, import.meta.url));
   } catch {
     response.writeHead(404).end();
+    return;
+  }
+  if (name.endsWith(".png")) {
+    response.writeHead(200, { "Content-Type": "image/png", "Content-Length": body.length });
+    response.end(body);
     return;
   }
   const range = /bytes=(\d+)-(\d*)/.exec(request.headers.range ?? "");
@@ -178,6 +183,9 @@ await scenario("speaks Portuguese, with sound and a light chat", {
   assert.equal((await state(app)).muted, true);
   // The volume bar opens beside the button, without moving it from under the pointer.
   const bar = app.locator("#volume");
+  // The click left the pointer on the button: off it, the bar closes (a timing race otherwise).
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(300);
   assert.ok(((await bar.boundingBox())?.width ?? 0) < 10, "the bar is closed at first");
   const button = await app.locator("#sound").boundingBox();
   const spot = { x: button.x + button.width / 2, y: button.y + button.height / 2 };
@@ -236,6 +244,147 @@ await scenario("words only, or an error after a video, take the page's place", {
   assert.equal(await app.locator("#app").isHidden(), true);
   const last = (await page.evaluate(() => window.sizes)).at(-1);
   assert.ok(last.height < 120, `size ${JSON.stringify(last)}`);
+});
+
+// ----- The comparison -----
+
+const pictures = (extra = {}) => ({
+  version: 1, kind: "compare", title: "Upscale 2x", subtitle: "4x-UltraSharp", items: [
+    { src: `${ORIGIN}/small.png`, label: "Original", meta: "80 × 80", width: 80, height: 80 },
+    { src: `${ORIGIN}/large.png`, label: "Upscale 2x", meta: "160 × 160", width: 160, height: 160, filename: "upscale.png" },
+  ], ...extra,
+});
+const loaded = (app, count) => app.locator(".cmp-cell img").evaluateAll(
+  (images, n) => images.length === n && images.every((i) => i.complete && i.naturalWidth > 0), count);
+const waitLoaded = async (app, count = 2) => {
+  for (let i = 0; i < 50 && !(await loaded(app, count)); i++) await new Promise((r) => setTimeout(r, 100));
+  assert.ok(await loaded(app, count), "the pictures loaded");
+};
+const OWUI_CSP = `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src ${"http://127.0.0.1:*"}`;
+
+await scenario("compares two pictures with a slider, narrowing to them", { sandbox: true, csp: OWUI_CSP, toolResult: result(pictures()) }, async ({ page, app }) => {
+  await waitLoaded(app);
+  assert.equal(await app.locator("#app").isHidden(), true, "the player stays hidden");
+  assert.deepEqual(await app.locator(".cmp-tag").allTextContents(), ["1Original80 × 80", "2Upscale 2x160 × 160"]);
+  assert.equal(await app.locator(".cmp-title").textContent(), "Upscale 2x");
+  // Square pictures in a 700 px frame: the screen stops at 560 px and the card narrows to it.
+  const card = await app.locator("#compare").boundingBox();
+  const screen = await app.locator(".cmp-screen").boundingBox();
+  assert.ok(Math.abs(screen.height - 560) <= 1 && Math.abs(card.width - 560) <= 3, `card ${card.width}, screen ${screen.height}`);
+  const last = (await page.evaluate(() => window.sizes)).at(-1);
+  assert.equal(last.width, 700, "the frame keeps its width");
+  assert.ok(last.height > 600 && last.height < 660, `size ${JSON.stringify(last)}`);
+  // The slider: dragging its handle shows more of the second picture.
+  const handle = app.locator(".cmp-handle");
+  const knob = await handle.boundingBox();
+  await page.mouse.move(knob.x + knob.width / 2, knob.y + knob.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(card.x + card.width * 0.25, knob.y + knob.height / 2, { steps: 4 });
+  await page.mouse.up();
+  const value = Number(await handle.getAttribute("aria-valuenow"));
+  assert.ok(value > 15 && value < 35, `split ${value}`);
+  // No download capability: no Download button; Open asks which picture.
+  assert.equal(await app.locator(".cmp-act .ghost").count(), 0);
+});
+
+await scenario("zooms every picture on the same spot", { toolResult: result(pictures()) }, async ({ page, app }) => {
+  await waitLoaded(app);
+  assert.equal(await app.locator(".cmp-real").isHidden(), true, "at fit the pictures are shown larger than real: no 100%");
+  const screen = await app.locator(".cmp-screen").boundingBox();
+  await page.mouse.move(screen.x + screen.width * 0.6, screen.y + screen.height * 0.3);
+  await page.mouse.wheel(0, 300); // the wheel alone scrolls the chat
+  assert.equal(await app.locator(".cmp-screen.zoomed").count(), 0);
+  await page.keyboard.down("Control");
+  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -200);
+  await page.keyboard.up("Control");
+  await app.locator(".cmp-screen.zoomed").waitFor();
+  const boxes = await app.locator(".cmp-cell img").evaluateAll((images) => images.map((i) => [i.style.width, i.style.transform]));
+  assert.equal(boxes[0][0], boxes[1][0], "one zoom for both");
+  assert.equal(boxes[0][1], boxes[1][1], "one centre for both");
+  assert.equal(await app.locator(".cmp-cell img.hard").count(), 2, "close up, pixels are hard");
+  assert.match(await app.locator(".cmp-scale").textContent(), /^\d+%$/);
+  await app.locator(".cmp-real").click(); // now "Fit"
+  await app.locator(".cmp-screen:not(.zoomed)").waitFor();
+});
+
+await scenario("a grid of three opens a pair, and a picture that fails says so", {
+  toolResult: result(pictures({ items: [...pictures().items, { src: `${ORIGIN}/gone.png`, label: "Seed 7" }] })),
+}, async ({ app }) => {
+  await app.locator(".cmp-failed").waitFor();
+  assert.match(await app.locator(".cmp-failed").textContent(), /did not load/);
+  assert.equal(await app.locator(".cmp-hint").textContent(), "Select two pictures to compare");
+  assert.equal(await app.locator(".cmp-zoom").count(), 0, "no zoom in the grid");
+  await app.locator(".cmp-cell").nth(0).click();
+  assert.equal(await app.locator(".cmp-hint").textContent(), "Now select another");
+  await app.locator(".cmp-cell").nth(1).click();
+  await app.locator(".cmp-handle").waitFor();
+  assert.equal(await app.locator(".cmp-modes button[aria-pressed=true]").textContent(), "Slider");
+  await app.locator(".cmp-chip", { hasText: "Back to the grid" }).click();
+  await app.locator(".cmp-hint").waitFor();
+  assert.equal(await app.locator(".cmp-cell").count(), 3);
+});
+
+await scenario("pictures of other shapes keep theirs, sized or not", {
+  toolResult: result(pictures({ items: [pictures().items[0], { src: `${ORIGIN}/wide.png`, label: "Expanded" }] })),
+}, async ({ app }) => {
+  await waitLoaded(app);
+  await app.locator(".cmp-modes button[aria-pressed=true]", { hasText: "Side by side" }).waitFor();
+  assert.equal(await app.locator(".cmp-modes button", { hasText: "Slider" }).count(), 0, "no slider for two shapes");
+  const shapes = await app.locator(".cmp-cell img").evaluateAll((images) => images.map((i) => parseFloat(i.style.width) / parseFloat(i.style.height)));
+  assert.ok(Math.abs(shapes[0] - 1) < 0.02 && Math.abs(shapes[1] - 320 / 90) < 0.05, `shapes ${shapes}`);
+});
+
+await scenario("swaps, and answers the keyboard", { toolResult: result(pictures({ mode: "side" })) }, async ({ app }) => {
+  await waitLoaded(app);
+  assert.equal(await app.locator(".cmp-cell").count(), 2);
+  await app.locator(".cmp-title").click(); // focus inside the page, off the buttons
+  await app.locator("body").press(" ");
+  assert.equal(await app.locator(".cmp-modes button[aria-pressed=true]").textContent(), "Swap");
+  const front = app.locator(".cmp-layer:not([hidden]) .cmp-tag");
+  assert.equal(await front.textContent(), "1Original80 × 80");
+  const before = await app.locator(".cmp-cell img").evaluateAll((images) => images);
+  await app.locator("body").press(" ");
+  assert.equal(await front.textContent(), "2Upscale 2x160 × 160");
+  assert.equal(await app.locator(".cmp-cell img").count(), 2, "both pictures stay and take turns");
+  assert.equal(before.length, 2);
+  await app.locator("body").press("1");
+  assert.equal(await app.locator(".cmp-chip", { hasText: "Back" }).count(), 1);
+  await app.locator("body").press("Escape");
+  await app.locator("body").press("=");
+  await app.locator(".cmp-screen.zoomed").waitFor();
+  await app.locator("body").press("0");
+  await app.locator(".cmp-screen:not(.zoomed)").waitFor();
+});
+
+await scenario("speaks Portuguese, and downloads and opens through the host", {
+  context: { locale: "pt-BR", theme: "light" }, capabilities: { openLinks: {}, downloadFile: {} }, toolResult: result(pictures()),
+}, async ({ page, app }) => {
+  await waitLoaded(app);
+  assert.deepEqual(await app.locator(".cmp-modes button").allTextContents(), ["Deslizador", "Lado a lado", "Trocar"]);
+  await app.locator(".cmp-act .ghost").click();
+  assert.deepEqual(await app.locator(".cmp-menu button").allTextContents(), ["1Original", "2Upscale 2x"]);
+  await app.locator(".cmp-menu button").nth(1).click();
+  await page.waitForFunction(() => window.calls.some((c) => c.method === "ui/download-file"));
+  const [download] = await calls(page, "ui/download-file");
+  assert.deepEqual(download.contents, [{ type: "resource_link", uri: `${ORIGIN}/large.png`, name: "upscale.png", mimeType: "image/png" }]);
+  await app.locator(".cmp-act .solid").click();
+  await app.locator(".cmp-menu button").nth(0).click();
+  await page.waitForFunction(() => window.calls.some((c) => c.method === "ui/open-link"));
+  assert.deepEqual(await calls(page, "ui/open-link"), [{ url: `${ORIGIN}/small.png` }]);
+  assert.equal(await app.locator(".cmp-menu").count(), 0);
+});
+
+await scenario("a comparison after a video takes its place", {}, async ({ page, app }) => {
+  await ready(app);
+  await app.locator("#big-play").click();
+  await app.locator("#screen.playing").waitFor();
+  await page.evaluate((r) => window.sendResult(r), result(pictures()));
+  await waitLoaded(app);
+  assert.equal(await app.locator("#app").isHidden(), true);
+  assert.equal((await state(app)).paused, true, "the video stops");
+  await page.evaluate((r) => window.sendResult(r), result(config()));
+  await ready(app);
+  assert.equal(await app.locator("#compare").isHidden(), true);
 });
 
 await browser.close();

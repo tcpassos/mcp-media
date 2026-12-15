@@ -1,5 +1,6 @@
 # Run with: python tests/fixtures/make.py tests/fixtures   (needs av and pillow)
-"""Builds the e2e fixtures: 2 s at 16 fps (32 frames), each frame a different shade, frame number as bars."""
+"""Builds the e2e fixtures: two videos of 2 s at 16 fps (32 frames), each frame a different shade, frame number as
+bars; and three pictures to compare, one twice the size of another and one with a transparent background."""
 import sys
 import av
 from PIL import Image, ImageDraw
@@ -19,3 +20,19 @@ def make(path, codec, w, h):
 
 make(sys.argv[1] + "/clip.webm", "libvpx-vp9", 160, 90)
 make(sys.argv[1] + "/tall.webm", "libvpx-vp9", 90, 160)
+
+
+def picture(path, size, alpha=False, height=None):
+    """A picture to compare: a diagonal of shades and a white square, at 1x or 2x."""
+    img = Image.new("RGBA", (size, height or size), (0, 0, 0, 0) if alpha else (30, 60, 120, 255))
+    d = ImageDraw.Draw(img)
+    step = size // 8
+    for i in range(8):
+        d.rectangle([i * step, i * step, (i + 1) * step - 1, (i + 1) * step - 1], fill=(40 + i * 25, 200 - i * 20, 90, 255))
+    d.rectangle([size // 2, step, size // 2 + step, 2 * step], fill="white")
+    img.save(path)
+
+picture(sys.argv[1] + "/small.png", 80)
+picture(sys.argv[1] + "/large.png", 160)
+picture(sys.argv[1] + "/cut.png", 160, alpha=True)
+picture(sys.argv[1] + "/wide.png", 320, height=90)

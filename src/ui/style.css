@@ -140,3 +140,102 @@ body.full #screen { flex: 1 1 auto; height: auto !important; }
 @media (max-width: 420px) {
   #speeds { display: none; }
 }
+
+/* ===== The comparison ===================================================
+   The player's look: a dark screen whatever the chat's theme, controls in glass over
+   the pictures, and a bar under them in the chat's colours. */
+#compare { margin: 0 auto; }
+.cmp { background: var(--panel); overflow: hidden; border: 1px solid var(--line); position: relative; }
+body.full .cmp { border: 0; height: 100vh; display: flex; flex-direction: column; }
+.cmp-glass { background: #000000a6; border: 1px solid #ffffff24; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #fff; }
+.cmp-screen { position: relative; background: var(--screen); color: #fff; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: pan-y; }
+.cmp-screen.zoomed { touch-action: none; cursor: grab; }
+.cmp-screen.dragging { cursor: grabbing; }
+.cmp-cells { position: absolute; inset: 0; display: grid; gap: 2px; }
+.cmp-cell { position: relative; overflow: hidden; background: var(--screen); }
+.cmp-cell img { position: absolute; left: 0; top: 0; max-width: none; pointer-events: none; -webkit-user-drag: none; display: block; }
+.cmp-cell img.hard { image-rendering: pixelated; }
+/* What shows through a picture's transparent parts, only where the picture is: a drawn
+   checkerboard, no image to load. */
+.bg-checker .cmp-cell img { background-color: #1a1a1e; background-size: 24px 24px; background-position: 0 0, 12px 12px;
+  background-image: linear-gradient(45deg, #26262c 25%, transparent 25%, transparent 75%, #26262c 75%),
+                    linear-gradient(45deg, #26262c 25%, transparent 25%, transparent 75%, #26262c 75%); }
+.bg-light .cmp-cell img { background: #fff; }
+.bg-dark .cmp-cell img { background: var(--screen); }
+.cmp-layer { position: absolute; inset: 0; }
+.cmp-cell.pickable { cursor: pointer; }
+.cmp-cell.pickable:hover::after, .cmp-cell.picked::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 3; box-shadow: inset 0 0 0 2px #ffffff80; }
+.cmp-cell.picked::after { box-shadow: inset 0 0 0 3px #fff; }
+
+/* The labels: the player's chips, with the number the user answers with in the chat. */
+.cmp-tag { position: absolute; display: flex; align-items: center; gap: 7px; padding: 3px 11px 3px 4px; border-radius: 999px;
+           background: #0000006b; border: 1px solid #ffffff24; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+           font-size: 13px; white-space: nowrap; pointer-events: none; z-index: 4; overflow: hidden; }
+.cmp-n { width: 22px; height: 22px; border-radius: 50%; background: #fff; color: #111; display: grid; place-items: center;
+         font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; flex: none; }
+.cmp-label { overflow: hidden; text-overflow: ellipsis; }
+.cmp-meta { color: #ffffffa6; overflow: hidden; text-overflow: ellipsis; }
+.cmp-tag:not(:has(.cmp-label, .cmp-meta)) { padding-right: 4px; }
+
+.cmp-handle { position: absolute; top: 0; bottom: 0; width: 44px; margin-left: -22px; cursor: ew-resize; z-index: 5; touch-action: none; outline: none; }
+.cmp-handle::before { content: ""; position: absolute; left: 21px; top: 0; bottom: 0; width: 2px; background: #fff; box-shadow: 0 0 0 1px #0004; }
+.cmp-knob { position: absolute; top: 50%; left: 50%; width: 32px; height: 32px; margin: -16px 0 0 -16px; border-radius: 50%; background: #fff; color: #111;
+            display: grid; place-items: center; box-shadow: 0 0 0 4px #8b5cf659, 0 1px 4px #0008; transition: transform .15s; }
+.cmp-handle:hover .cmp-knob, .cmp-handle:focus-visible .cmp-knob { transform: scale(1.08); }
+.cmp-handle:focus-visible .cmp-knob { outline: 2px solid var(--accent-a); outline-offset: 3px; }
+.cmp-knob svg { width: 16px; height: 16px; stroke-width: 2.4; }
+
+.cmp-failed { position: absolute; inset: 0; display: grid; place-content: center; gap: 6px; padding: 24px; text-align: center; background: #0b0b0ee6; }
+.cmp-failed p { margin: 0; max-width: 300px; font-size: 14px; }
+.cmp-failed p + p { color: #ffffffa6; font-size: 13px; }
+
+.cmp-controls { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 12px 12px; display: flex; align-items: center; gap: 8px;
+                transition: opacity .25s; z-index: 6; pointer-events: none; }
+.cmp-controls > * { pointer-events: auto; }
+.cmp-screen.idle .cmp-controls { opacity: 0; }
+.cmp-screen.idle .cmp-controls > * { pointer-events: none; }
+@media (hover: none) { .cmp-screen.idle .cmp-controls { opacity: 1; } .cmp-screen.idle .cmp-controls > * { pointer-events: auto; } }
+.cmp-gap { flex: 1 1 auto; }
+.cmp-modes, .cmp-zoom { display: flex; align-items: center; padding: 3px; border-radius: 10px; flex: none; }
+.cmp-modes button { display: flex; align-items: center; gap: 6px; padding: 5px 10px; min-height: 30px; border-radius: 7px; font-size: 13px; color: #ffffffd9; white-space: nowrap; }
+.cmp-modes button svg, .cmp-chip svg { width: 16px; height: 16px; }
+.cmp-modes button[aria-pressed=true] { background: #fff; color: #111; font-weight: 600; }
+.cmp-modes button:hover:not([aria-pressed=true]) { background: #ffffff1f; }
+.cmp-chip { display: flex; align-items: center; gap: 4px; padding: 0 12px 0 8px; height: 38px; border-radius: 10px; font-size: 13px; flex: none; }
+.cmp-chip:hover { background: #1e1e22e6; }
+.cmp-icon { width: 30px; height: 30px; border-radius: 7px; display: grid; place-items: center; }
+.cmp-icon:hover { background: #ffffff1f; }
+.cmp-icon .cmp-text { display: none; }
+.cmp-scale { min-width: 48px; text-align: center; font-size: 13px; font-variant-numeric: tabular-nums; color: #ffffffa6; }
+.cmp-real { padding: 0 10px; height: 30px; border-radius: 7px; font-size: 13px; color: #111; background: #fff; font-weight: 600; margin-left: 4px; }
+.cmp-real:hover { background: #e6e6ea; }
+.cmp-hint { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); padding: 7px 14px; border-radius: 999px; font-size: 13px;
+            white-space: nowrap; pointer-events: none; z-index: 6; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
+.cmp-toast { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 7px 14px; border-radius: 999px; font-size: 13px;
+             pointer-events: none; opacity: 0; transition: opacity .2s; z-index: 7; white-space: nowrap; }
+.cmp-toast.on { opacity: 1; }
+.cmp-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* Under the screen: the player's bar */
+.cmp-info { display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-width: 0; flex: none; }
+.cmp-names { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.cmp-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-subtitle { color: var(--dim); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-note { color: var(--dim); font-size: 13px; }
+.cmp-act { position: relative; flex: none; }
+.cmp-act > button { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 10px; white-space: nowrap; }
+.cmp-act svg { width: 18px; height: 18px; }
+.cmp-act svg.cmp-caret { width: 14px; height: 14px; margin-left: -2px; opacity: .7; }
+.cmp-menu { position: absolute; right: 0; bottom: calc(100% + 6px); background: #1b1b1ef2; color: #fff; border: 1px solid #ffffff24; border-radius: 10px;
+            padding: 4px; box-shadow: 0 8px 28px #0008; z-index: 20; min-width: 190px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.cmp-menu button { display: flex; gap: 10px; align-items: center; width: 100%; padding: 8px 10px; border-radius: 7px; text-align: left; white-space: nowrap; }
+.cmp-menu button:hover, .cmp-menu button:focus-visible { background: #ffffff1f; }
+
+/* A narrow chat: icons, and the text of the chosen mode only; a pinch zooms. */
+.cmp.narrow .cmp-modes button:not([aria-pressed=true]) .cmp-text, .cmp.narrow .cmp-act .cmp-text, .cmp.narrow .cmp-act .cmp-caret,
+.cmp.narrow .cmp-zoom .cmp-icon, .cmp.narrow .cmp-scale, .cmp.narrow .cmp-chip .cmp-text { display: none; }
+.cmp.narrow .cmp-modes button { min-width: 40px; min-height: 34px; justify-content: center; }
+.cmp.narrow .cmp-chip { padding: 0 9px; }
+.cmp.narrow .cmp-act > button { padding: 8px 10px; }
+.cmp.tiny .cmp-meta { display: none; }
+@media (prefers-reduced-motion: reduce) { .cmp * { transition: none !important; } }

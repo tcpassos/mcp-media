@@ -12,6 +12,13 @@ const PATHS = {
   shrink: '<path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/>',
   download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
   open: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  slider: '<path d="M12 3v18M8 9l-3 3 3 3M16 9l3 3-3 3"/>',
+  side: '<rect x="3" y="5" width="8" height="14" rx="1.500"/><rect x="13" y="5" width="8" height="14" rx="1.500"/>',
+  swap: '<rect x="3" y="3" width="13" height="13" rx="1.500"/><path d="M8 21h11a2 2 0 0 0 2-2V8"/>',
+  minus: '<path d="M5 12h14"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  divider: '<path d="m9 7-5 5 5 5M15 7l5 5-5 5"/>',
+  caret: '<path d="m6 15 6-6 6 6"/>',
 } as const;
 
 export type IconName = keyof typeof PATHS;
