@@ -71,7 +71,7 @@ body.full #screen { flex: 1 1 auto; height: auto !important; }
 .key:hover { background: #ffffff3a; }
 #time { margin-left: 6px; flex: 0 1 auto; min-width: 0; font-variant-numeric: tabular-nums; white-space: nowrap; color: #ffffffd9; overflow: hidden; text-overflow: ellipsis; }
 #time b { font-weight: 600; color: #fff; }
-#frames { color: #ffffffa6; }
+#frames { color: #ffffffa6; white-space: pre; }
 #speeds { display: flex; padding: 3px; border-radius: 10px; background: #ffffff17; flex: none; }
 #speeds button { padding: 4px 9px; border-radius: 7px; font-size: 13px; font-variant-numeric: tabular-nums; color: #ffffffd9; }
 #speeds button[aria-pressed=true] { background: #fff; color: #111; font-weight: 600; }

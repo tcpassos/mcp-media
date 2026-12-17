@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { clock, frameAt, frameCount, frameTime, videoHeight } from "../../src/core/time.js";
-import { speedLabel, wordsFor } from "../../src/ui/words.js";
 
 describe("time", () => {
   it("writes a clock", () => {
@@ -28,12 +27,3 @@ describe("time", () => {
   });
 });
 
-describe("words", () => {
-  it("picks Portuguese for pt, English otherwise", () => {
-    expect(wordsFor("pt-BR").play).toBe("Tocar");
-    expect(wordsFor("de").play).toBe("Play");
-    expect(wordsFor(undefined).play).toBe("Play");
-    expect(speedLabel(0.25, "pt-BR")).toBe("0,25×");
-    expect(speedLabel(0.25, "en")).toBe("0.25×");
-  });
-});

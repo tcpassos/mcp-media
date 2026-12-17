@@ -3,7 +3,8 @@ import type { DisplayMode, Host, HostInfo, ToolResult } from "../host/host.js";
 import { mergeLook, type Look } from "../host/look.js";
 import type { ImageReader } from "./images.js";
 import { applyLook } from "./theme.js";
-import { wordsFor, type Words } from "./words.js";
+import type { Text } from "../core/i18n.js";
+import { textFor } from "./locales.js";
 
 /**
  * What the page knows of the chat program, shared with every view. The page fills it
@@ -12,9 +13,8 @@ import { wordsFor, type Words } from "./words.js";
 export interface Context {
   readonly host: Host;
   info: HostInfo | undefined;
-  words: Words;
-  /** The user's language, as BCP 47, as the host says or the browser does. */
-  locale: string;
+  /** The page's texts, in the user's language. */
+  text: Text;
   /** The tallest the host lets the page be, when it says. */
   maxHeight: number | undefined;
   mode: DisplayMode;
@@ -66,7 +66,7 @@ export class Page {
     // Listen before the handshake: the tool result may follow it at once.
     host.onToolResult((result) => this.show(result));
     host.onToolCancelled?.(() => {
-      if (!this.shown) this.status(this.context.words.cancelled);
+      if (!this.shown) this.status(this.context.text.t("page.cancelled"));
     });
     host.onDisplayMode((mode) => {
       this.context.mode = mode;
@@ -90,22 +90,21 @@ export class Page {
     try {
       info = await host.connect();
     } catch (error) {
-      this.status(error instanceof Error ? error.message : String(error));
+      this.status(this.context.text.t("page.connect_failed", { detail: error instanceof Error ? error.message : String(error) }));
       return;
     }
     const context = this.context;
     context.info = info;
     this.look = info.look ?? {};
     applyLook(document.documentElement, this.look);
-    context.locale = info.locale ?? navigator.language;
-    context.words = wordsFor(context.locale);
-    document.documentElement.lang = /^pt\b/i.test(context.locale) ? "pt" : "en";
+    context.text = textFor(info.locale ?? navigator.language);
+    document.documentElement.lang = context.text.tag;
     context.maxHeight = info.maxHeight;
     context.mode = info.displayMode;
     this.views.video.relabel();
     this.views.compare.relabel();
     this.views.gallery.relabel();
-    if (!this.shown) this.status(context.words.waiting);
+    if (!this.shown) this.status(this.context.text.t("page.waiting"));
     else {
       this.shown.setMode(context.mode);
       this.shown.layout();
@@ -115,17 +114,17 @@ export class Page {
 
   /** The config of a tool result on the page, or what is wrong with it. */
   private show(result: ToolResult): void {
-    const { words } = this.context;
+    const { t } = this.context.text;
     if (result.isError) {
       const block = result.content?.find((c) => c.type === "text");
-      this.status(block?.text ?? words.noMedia, true);
+      this.status(block?.text ?? t("page.no_media"), true);
       return;
     }
     const found = findConfig(result as Record<string, unknown>);
     if (found === undefined) {
       // A tool that answered in words only (not ready yet, no address): the assistant says why.
       // What is already on the page stays.
-      if (!this.shown && !this.erred) this.status(words.nothing);
+      if (!this.shown && !this.erred) this.status(t("page.nothing"));
       return;
     }
     let config: MediaConfig;
@@ -133,7 +132,7 @@ export class Page {
       config = parseConfig(found);
     } catch (error) {
       if (!(error instanceof ConfigError)) throw error;
-      this.status(`${words.noMedia}: ${error.message}`, true);
+      this.status(t("page.no_media_because", { detail: error.message }), true);
       return;
     }
     const view: View = config.kind === "compare" ? (this.views.compare as View)

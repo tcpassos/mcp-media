@@ -45,7 +45,7 @@ await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const ORIGIN = `http://127.0.0.1:${server.address().port}`;
 
 const config = (extra = {}) => ({
-  version: 1, kind: "video", src: `${ORIGIN}/clip.webm`, title: "Wan 2.2 · image to video", subtitle: "seed 264244520",
+  version: 1, kind: "video", src: `${ORIGIN}/clip.webm`, title: "Wan 2.2, image to video", subtitle: "seed 264244520",
   chips: ["2 s", "160 × 90", "16 fps"], fps: 16, width: 160, height: 90, ...extra,
 });
 const result = (cfg) => ({ content: [{ type: "text", text: "{}" }], _meta: { "mcp-media": cfg } });
@@ -83,7 +83,7 @@ const calls = (page, method) => page.evaluate((m) => window.calls.filter((c) => 
 
 await scenario("shows the video, its words, and steps frame by frame", { sandbox: true, csp: `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src ${"http://127.0.0.1:*"}` }, async ({ page, app }) => {
   await ready(app);
-  assert.equal(await app.locator("#title").textContent(), "Wan 2.2 · image to video");
+  assert.equal(await app.locator("#title").textContent(), "Wan 2.2, image to video");
   assert.equal(await app.locator("#badge").textContent(), "W");
   assert.deepEqual(await app.locator("#chips span").allTextContents(), ["2 s", "160 × 90", "16 fps"]);
   assert.match(await app.locator("#frames").textContent(), /frame 1\/32/);

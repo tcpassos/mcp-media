@@ -1,8 +1,10 @@
 // Builds dist/playground.html: the page framed by a stand-in chat program, to try the
 // player in a browser with no server and no chat. Paste the URL of a video, or use the
 // sample.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 
+// One choice per table in src/locales, so a new language shows up here.
+const locales = readdirSync(new URL("../src/locales/", import.meta.url)).filter((n) => n.endsWith(".json")).map((n) => n.slice(0, -5));
 const page = readFileSync(new URL("../dist/index.html", import.meta.url), "utf8");
 const SAMPLE = "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.webm";
 
@@ -33,7 +35,7 @@ const html = `<!doctype html>
   <label>fps <input id="fps" type="number" value="24" min="0" style="width:60px"></label>
   <label><input id="audio" type="checkbox"> has sound</label>
   <label>Chat <select id="look"><option value="dark">dark</option><option value="light">light</option></select></label>
-  <label>Language <select id="locale"><option>en-US</option><option>pt-BR</option></select></label>
+  <label>Language <select id="locale">${locales.map((tag) => `<option>${tag}</option>`).join("")}</select></label>
   <label><input id="full" type="checkbox" checked> the chat offers the whole window</label>
   <button id="reload">Open again</button>
 </div>

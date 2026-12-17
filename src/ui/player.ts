@@ -2,9 +2,8 @@ import { fileName, type PlayerConfig } from "../core/config.js";
 import { clock, frameAt, frameCount, frameTime, SPEEDS, videoHeight } from "../core/time.js";
 import type { DisplayMode } from "../host/host.js";
 import type { Dom } from "./dom.js";
-import { icon } from "./icons.js";
+import { icon, type IconName } from "./icons.js";
 import type { Context, View } from "./page.js";
-import { speedLabel } from "./words.js";
 
 /** The tallest the video gets inline, whatever its shape: a portrait clip stays on screen. */
 export const INLINE_MAX_HEIGHT = 560;
@@ -41,8 +40,8 @@ export class Player implements View<PlayerConfig> {
     return this.dom.app;
   }
 
-  private get words() {
-    return this.context.words;
+  private get t() {
+    return this.context.text.t;
   }
 
   private get host() {
@@ -60,32 +59,33 @@ export class Player implements View<PlayerConfig> {
 
   /** Puts the words and icons on the buttons, in the user's language. */
   private label(): void {
-    const { dom, words } = this;
+    const { dom, t } = this;
     const name = (button: HTMLElement, text: string) => {
       button.setAttribute("aria-label", text);
       button.title = text;
     };
     dom.previous.innerHTML = icon("previous");
-    name(dom.previous, dom.previous.dataset["frames"] ? words.previousFrame : words.back);
+    name(dom.previous, dom.previous.dataset["frames"] ? t("player.previous_frame") : t("player.back_second"));
     dom.next.innerHTML = icon("next");
-    name(dom.next, dom.next.dataset["frames"] ? words.nextFrame : words.forward);
-    dom.loop.innerHTML = `${icon("loop")}<span>${words.loop}</span>`;
-    dom.timeline.setAttribute("aria-label", words.timeline);
-    dom.volume.setAttribute("aria-label", words.volume);
-    dom.speeds.setAttribute("aria-label", words.speed);
+    name(dom.next, dom.next.dataset["frames"] ? t("player.next_frame") : t("player.forward_second"));
+    withLabel(dom.loop, "loop", t("player.loop"));
+    dom.timeline.setAttribute("aria-label", t("player.timeline"));
+    dom.volume.setAttribute("aria-label", t("player.volume"));
+    dom.speeds.setAttribute("aria-label", t("player.speed"));
     dom.speeds.replaceChildren(...SPEEDS.map((speed) => {
       const button = document.createElement("button");
-      button.textContent = speedLabel(speed, this.context.locale);
+      button.textContent = t("player.speed_value", { speed });
       button.dataset["speed"] = String(speed);
-      button.title = `${words.speed} ${button.textContent}`;
+      button.title = t("player.speed_title", { speed });
       button.addEventListener("click", () => this.setSpeed(speed));
       return button;
     }));
-    dom.download.innerHTML = `${icon("download")}<span class="label">${words.download}</span>`;
-    name(dom.download, words.download);
-    dom.open.innerHTML = `${icon("open")}<span class="label">${words.openNewTab}</span>`;
-    name(dom.open, words.openNewTab);
+    withLabel(dom.download, "download", t("common.download"), "label");
+    name(dom.download, t("common.download"));
+    withLabel(dom.open, "open", t("common.open_new_tab"), "label");
+    name(dom.open, t("common.open_new_tab"));
     this.paintState();
+    this.paintTime();
   }
 
   render(config: PlayerConfig): void {
@@ -165,19 +165,19 @@ export class Player implements View<PlayerConfig> {
       event.preventDefault();
       const src = this.config.src;
       if (this.context.info?.openLinks) {
-        this.host.openLink(src).catch(() => this.note(this.words.linkFailed));
+        this.host.openLink(src).catch(() => this.note(this.t("common.link_failed")));
         return;
       }
       // No host to ask: the browser opens it where the frame allows new tabs, and says null where it does not.
       const opened = window.open(src, "_blank");
       if (opened) opened.opener = null;
-      else this.note(this.words.linkFailed);
+      else this.note(this.t("common.link_failed"));
     });
     dom.download.addEventListener("click", () => {
       const config = this.config;
       if (!config) return;
       const name = fileName(config);
-      this.host.downloadFile(config.src, name, mimeOf(name)).catch(() => this.note(this.words.downloadFailed));
+      this.host.downloadFile(config.src, name, mimeOf(name)).catch(() => this.note(this.t("player.download_failed")));
     });
 
     dom.timeline.addEventListener("pointerdown", () => (this.seeking = true));
@@ -319,7 +319,7 @@ export class Player implements View<PlayerConfig> {
     const full = mode === "fullscreen";
     document.body.classList.toggle("full", full);
     this.dom.expand.innerHTML = icon(full ? "shrink" : "expand");
-    const text = full ? this.words.leaveFullWindow : this.words.fullWindow;
+    const text = full ? this.t("common.leave_full_window") : this.t("common.full_window");
     this.dom.expand.setAttribute("aria-label", text);
     this.dom.expand.title = text;
     this.layout();
@@ -340,11 +340,11 @@ export class Player implements View<PlayerConfig> {
   }
 
   private failed(): void {
-    const { dom, words } = this;
+    const { dom, t } = this;
     const error = dom.video.error;
     if (!error || !this.config) return;
-    dom.messageText.textContent = words.failed;
-    dom.messageHint.textContent = error.code === MediaError.MEDIA_ERR_DECODE ? words.unsupported : words.unreachable;
+    dom.messageText.textContent = t("player.failed");
+    dom.messageHint.textContent = error.code === MediaError.MEDIA_ERR_DECODE ? t("player.unsupported") : t("player.unreachable");
     dom.message.hidden = false;
     this.paintState();
   }
@@ -377,7 +377,8 @@ export class Player implements View<PlayerConfig> {
     dom.total.textContent = clock(duration);
     const fps = this.config?.fps;
     const count = fps ? frameCount(duration, fps) : 0;
-    dom.frames.textContent = fps && count ? ` · ${this.words.frame} ${frameAt(time, fps, count) + 1}/${count}` : "";
+    // A real space, not only a margin, so a screen reader and a copy read "0:05 frame 1/162".
+    dom.frames.textContent = fps && count ? ` ${this.t("player.frame_position", { n: frameAt(time, fps, count) + 1, total: count })}` : "";
     if (!this.seeking && duration) dom.timeline.value = String(Math.round((time / duration) * 1000));
     const played = duration ? (time / duration) * 100 : 0;
     let buffered = 0;
@@ -390,15 +391,15 @@ export class Player implements View<PlayerConfig> {
 
   /** The buttons that show a state: playing, loop, speed, sound. */
   private paintState(): void {
-    const { dom, words } = this;
+    const { dom, t } = this;
     const video = dom.video;
     const playing = !video.paused && !video.ended;
     dom.screen.classList.toggle("playing", playing);
     dom.toggle.innerHTML = icon(playing ? "pause" : "play");
-    dom.toggle.setAttribute("aria-label", playing ? words.pause : words.play);
-    dom.toggle.title = playing ? words.pause : words.play;
+    dom.toggle.setAttribute("aria-label", playing ? t("player.pause") : t("player.play"));
+    dom.toggle.title = playing ? t("player.pause") : t("player.play");
     dom.bigPlay.innerHTML = icon("play");
-    dom.bigPlay.setAttribute("aria-label", words.play);
+    dom.bigPlay.setAttribute("aria-label", t("player.play"));
     dom.bigPlay.hidden = !dom.message.hidden;
     dom.loop.setAttribute("aria-pressed", String(video.loop));
     for (const button of dom.speeds.querySelectorAll("button")) {
@@ -408,8 +409,17 @@ export class Player implements View<PlayerConfig> {
     dom.sound.innerHTML = icon(level === 0 ? "soundOff" : level < 0.5 ? "soundLow" : "soundOn");
     dom.volume.value = String(Math.round(level * 100));
     dom.volume.style.setProperty("--level", `${Math.round(level * 100)}%`);
-    const sound = video.muted ? words.soundOn : words.soundOff;
+    const sound = video.muted ? t("player.sound_on") : t("player.sound_off");
     dom.sound.setAttribute("aria-label", sound);
     dom.sound.title = sound;
   }
+}
+
+/** An icon and a text beside it; the text is a text node, never markup. */
+function withLabel(element: HTMLElement, iconName: IconName, text: string, className?: string): void {
+  element.innerHTML = icon(iconName);
+  const label = document.createElement("span");
+  if (className) label.className = className;
+  label.textContent = text;
+  element.append(label);
 }

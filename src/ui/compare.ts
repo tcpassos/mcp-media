@@ -123,8 +123,12 @@ export class Compare implements View<CompareConfig> {
     this.wire();
   }
 
-  private get words() {
-    return this.context.words;
+  private get t() {
+    return this.context.text.t;
+  }
+
+  private get text() {
+    return this.context.text;
   }
 
   render(config: CompareConfig): void {
@@ -245,18 +249,18 @@ export class Compare implements View<CompareConfig> {
   }
 
   private name(item: Item): string {
-    return item.label ?? `${this.words.picture} ${this.number(item)}`;
+    return item.label ?? this.t("common.picture", { n: this.number(item) });
   }
 
   private drawCells(): void {
-    const words = this.words;
+    const t = this.t;
     this.cellsBox.replaceChildren();
     this.cells = [];
     this.handle = null;
     this.layers = null;
     const picture = (item: Item): Node => {
       if (item.loaded === false) {
-        return h("div", { class: "cmp-failed" }, h("p", {}, words.imageFailed), h("p", {}, words.imageFailedHint));
+        return h("div", { class: "cmp-failed" }, h("p", {}, t("compare.image_failed")), h("p", {}, t("compare.image_failed_hint")));
       }
       item.img.alt = this.name(item);
       item.img.dataset["index"] = String(item.index);
@@ -277,7 +281,7 @@ export class Compare implements View<CompareConfig> {
       const over = h("div", { class: "cmp-layer" }, picture(b));
       const [tagA, tagB] = [tag(a), tag(b)];
       this.handle = h("div", {
-        class: "cmp-handle", role: "slider", tabindex: "0", "aria-label": `${words.divider}: ${this.name(a)}, ${this.name(b)}`,
+        class: "cmp-handle", role: "slider", tabindex: "0", "aria-label": t("compare.divider", { a: this.name(a), b: this.name(b) }),
         "aria-valuemin": "0", "aria-valuemax": "100",
       }, h("span", { class: "cmp-knob" }));
       this.handle.firstElementChild!.innerHTML = icon("divider");
@@ -333,7 +337,7 @@ export class Compare implements View<CompareConfig> {
   }
 
   private drawControls(): void {
-    const words = this.words;
+    const t = this.t;
     this.controls.replaceChildren();
     this.hint?.remove();
     this.hint = null;
@@ -344,7 +348,7 @@ export class Compare implements View<CompareConfig> {
     }
     if (this.inGrid) {
       // The grid's one instruction stays on screen: it is how a pair is opened.
-      this.hint = h("div", { class: "cmp-hint cmp-glass" }, this.picked === null ? words.pickTwo : words.pickSecond);
+      this.hint = h("div", { class: "cmp-hint cmp-glass" }, this.picked === null ? t("compare.pick_two") : t("compare.pick_second"));
       this.screen.append(this.hint);
       return;
     }
@@ -352,15 +356,15 @@ export class Compare implements View<CompareConfig> {
       const step = this.extras.step;
       if (step) {
         const steps = h("div", { class: "cmp-modes cmp-glass", role: "group" });
-        steps.append(this.button("cmp-icon", "previous", "", () => step(-1), words.previousPicture), this.button("cmp-icon", "next", "", () => step(1), words.nextPicture));
+        steps.append(this.button("cmp-icon", "previous", "", () => step(-1), t("compare.previous_picture")), this.button("cmp-icon", "next", "", () => step(1), t("compare.next_picture")));
         this.controls.append(steps);
       }
     } else if (this.solo !== null) {
-      this.controls.append(this.button("cmp-chip cmp-glass", "previous", words.backToAll, () => this.setSolo(null)));
+      this.controls.append(this.button("cmp-chip cmp-glass", "previous", t("compare.back"), () => this.setSolo(null)));
     } else {
-      if (this.fromGrid) this.controls.append(this.button("cmp-chip cmp-glass", "previous", words.backToGrid, () => this.toGrid()));
-      const modes = h("div", { class: "cmp-modes cmp-glass", role: "group", "aria-label": words.modes });
-      const choices: [CompareMode, IconName, string][] = [["slider", "slider", words.slider], ["side", "side", words.side], ["blink", "swap", words.swap]];
+      if (this.fromGrid) this.controls.append(this.button("cmp-chip cmp-glass", "previous", t("compare.back_to_grid"), () => this.toGrid()));
+      const modes = h("div", { class: "cmp-modes cmp-glass", role: "group", "aria-label": t("compare.modes") });
+      const choices: [CompareMode, IconName, string][] = [["slider", "slider", t("compare.slider")], ["side", "side", t("compare.side")], ["blink", "swap", t("compare.swap")]];
       for (const [mode, iconName, text] of choices) {
         if (mode === "slider" && this.mixed) continue;
         const button = this.button("", iconName, text, () => this.setView(mode));
@@ -371,30 +375,30 @@ export class Compare implements View<CompareConfig> {
     }
     this.controls.append(h("span", { class: "cmp-gap" }));
     const zoom = h("div", { class: "cmp-zoom cmp-glass" });
-    zoom.append(this.button("cmp-icon", "minus", "", () => this.zoomBy(1 / 1.5), words.zoomOut));
-    this.scale = h("span", { class: "cmp-scale", title: words.scale });
+    zoom.append(this.button("cmp-icon", "minus", "", () => this.zoomBy(1 / 1.5), t("compare.zoom_out")));
+    this.scale = h("span", { class: "cmp-scale", title: t("compare.scale") });
     zoom.append(this.scale);
-    zoom.append(this.button("cmp-icon", "plus", "", () => this.zoomBy(1.5), words.zoomIn));
+    zoom.append(this.button("cmp-icon", "plus", "", () => this.zoomBy(1.5), t("compare.zoom_in")));
     // One button: 100% goes to the real size, Fit comes back.
-    this.real = this.button("cmp-real", null, "100%", () => (this.zoom > 1.001 ? this.setZoom(1, 0.5, 0.5) : this.zoomToReal()), words.realSize);
+    this.real = this.button("cmp-real", null, this.text.percent(1), () => (this.zoom > 1.001 ? this.setZoom(1, 0.5, 0.5) : this.zoomToReal()), t("compare.real_size"));
     zoom.append(this.real);
     this.controls.append(zoom);
     const full = this.extras.full;
     if (full) {
       const leave = this.context.mode === "fullscreen";
-      const button = this.button("cmp-icon cmp-glass cmp-full", leave ? "shrink" : "expand", "", full, leave ? words.leaveFullWindow : words.fullWindow);
+      const button = this.button("cmp-icon cmp-glass cmp-full", leave ? "shrink" : "expand", "", full, leave ? t("common.leave_full_window") : t("common.full_window"));
       this.controls.append(button);
     }
   }
 
   private drawInfo(): void {
-    const { words, config } = this;
+    const { t, config } = this;
     if (!config) return;
     this.info.replaceChildren();
-    const names = h("div", { class: "cmp-names" }, h("strong", { class: "cmp-title" }, config.title ?? words.compare));
+    const names = h("div", { class: "cmp-names" }, h("strong", { class: "cmp-title" }, config.title ?? t("common.compare")));
     if (config.subtitle) names.append(h("span", { class: "cmp-subtitle" }, config.subtitle));
     const reduced = this.shown.some((index) => this.items[index]?.reduced);
-    this.info.append(names, h("span", { class: "cmp-note", role: "status" }, reduced ? this.words.reduced : ""));
+    this.info.append(names, h("span", { class: "cmp-note", role: "status" }, reduced ? this.t("compare.reduced") : ""));
     // Pictures that came as bytes have no address to download or open: the file is on the user's computer.
     const usable = this.items.filter((item): item is Item & { src: string } => item.loaded !== false && item.src !== undefined);
     const shown = this.shown.map((index) => this.items[index]!).filter((item) => !item.src);
@@ -430,23 +434,23 @@ export class Compare implements View<CompareConfig> {
     };
     if (!usable.length) return;
     if (this.context.info?.downloadFile) {
-      this.info.append(menuButton("ghost", "download", words.download, (item) => {
+      this.info.append(menuButton("ghost", "download", t("common.download"), (item) => {
         const name = fileName(item, "image");
-        this.context.host.downloadFile(item.src, name, imageMimeOf(name)).catch(() => this.note(words.imageDownloadFailed));
+        this.context.host.downloadFile(item.src, name, imageMimeOf(name)).catch(() => this.note(t("compare.image_download_failed")));
       }));
     }
-    this.info.append(menuButton("solid", "open", words.openNewTab, (item) => this.openLink(item.src)));
+    this.info.append(menuButton("solid", "open", t("common.open_new_tab"), (item) => this.openLink(item.src)));
   }
 
   private openLink(url: string): void {
     if (this.context.info?.openLinks) {
-      this.context.host.openLink(url).catch(() => this.note(this.words.linkFailed));
+      this.context.host.openLink(url).catch(() => this.note(this.t("common.link_failed")));
       return;
     }
     // No host to ask: the browser opens it where the frame allows new tabs, and says null where it does not.
     const opened = window.open(url, "_blank");
     if (opened) opened.opener = null;
-    else this.note(this.words.linkFailed);
+    else this.note(this.t("common.link_failed"));
   }
 
   /** A line beside the title, for five seconds, or until the next one when `ms` is 0. */
@@ -534,10 +538,10 @@ export class Compare implements View<CompareConfig> {
     this.screen.classList.toggle("zoomed", zoomed);
     if (this.scale && this.real) {
       const real = this.realZoom();
-      this.scale.textContent = real ? `${Math.round((this.zoom / real) * 100)}%` : "";
+      this.scale.textContent = real ? this.text.percent(this.zoom / real) : "";
       const text = this.real.querySelector(".cmp-text");
-      if (text) text.textContent = zoomed ? this.words.fit : "100%";
-      this.real.title = zoomed ? this.words.fitTitle : this.words.realSize;
+      if (text) text.textContent = zoomed ? this.t("compare.fit") : this.text.percent(1);
+      this.real.title = zoomed ? this.t("compare.fit_title") : this.t("compare.real_size");
       this.real.setAttribute("aria-label", this.real.title);
       // At fit a picture already shown at its real size or larger needs no 100%.
       this.real.hidden = !zoomed && !(real > 1.01);
@@ -631,7 +635,7 @@ export class Compare implements View<CompareConfig> {
     this.mode = mode;
     this.swapped = 0;
     this.draw();
-    if (mode === "blink") this.say(this.words.swapHint);
+    if (mode === "blink") this.say(this.t("compare.swap_hint"));
   }
 
   private setSolo(index: number | null): void {
@@ -715,7 +719,7 @@ export class Compare implements View<CompareConfig> {
     // The wheel alone scrolls the chat around the page; with Ctrl or ⌘ (a trackpad's pinch comes so) it zooms.
     screen.addEventListener("wheel", (event) => {
       if (!(event.ctrlKey || event.metaKey)) {
-        this.say(this.words.wheelHint);
+        this.say(this.t("compare.wheel_hint"));
         return;
       }
       event.preventDefault();

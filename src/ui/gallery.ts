@@ -38,6 +38,8 @@ export class Gallery implements View<GalleryConfig> {
   /** The picture shown large, or the pictures compared; null on the grid. */
   private open: "one" | "compare" | null = null;
   private current = 0;
+  /** The pictures of the open comparison, to draw it again. */
+  private compared: readonly number[] = [];
   /** Choosing pictures to compare, and those chosen, in order. */
   private picking = false;
   private picked: number[] = [];
@@ -60,8 +62,8 @@ export class Gallery implements View<GalleryConfig> {
     new ResizeObserver(() => this.layout()).observe(this.grid);
   }
 
-  private get words() {
-    return this.context.words;
+  private get t() {
+    return this.context.text.t;
   }
 
   render(config: GalleryConfig): void {
@@ -86,7 +88,10 @@ export class Gallery implements View<GalleryConfig> {
     if (!this.config) return;
     this.drawInfo();
     this.tiles.forEach((tile, index) => tile.element.setAttribute("aria-label", this.name(tile.image, index)));
-    this.viewer.relabel();
+    // The open picture or comparison carries texts the gallery gave it: give them again.
+    if (this.open === "one") this.showOne(this.current);
+    else if (this.open === "compare") this.compare(this.compared);
+    else this.viewer.relabel();
   }
 
   setMode(mode: DisplayMode): void {
@@ -96,7 +101,7 @@ export class Gallery implements View<GalleryConfig> {
   }
 
   private name(image: MediaImage, index: number): string {
-    return image.label ? `${index + 1}: ${image.label}` : `${this.words.picture} ${index + 1}`;
+    return image.label ? this.t("gallery.labeled", { n: index + 1, label: image.label }) : this.t("common.picture", { n: index + 1 });
   }
 
   // ----- The grid --------------------------------------------------------------
@@ -133,7 +138,7 @@ export class Gallery implements View<GalleryConfig> {
     if (at >= 0) this.picked.splice(at, 1);
     else if (this.picked.length < PICK_MOST) this.picked.push(index);
     else {
-      this.note(this.words.pickMost);
+      this.note(this.t("gallery.pick_most"));
       return;
     }
     this.drawPicks();
@@ -151,11 +156,11 @@ export class Gallery implements View<GalleryConfig> {
   }
 
   private drawInfo(): void {
-    const { words, config } = this;
+    const { t, config } = this;
     if (!config) return;
     this.info.replaceChildren();
-    const names = h("div", { class: "cmp-names" }, h("strong", { class: "cmp-title" }, config.title ?? words.pictures));
-    names.append(h("span", { class: "cmp-subtitle" }, this.picking ? words.pickToCompare : config.subtitle ?? `${config.items.length} ${words.picturesCount}`));
+    const names = h("div", { class: "cmp-names" }, h("strong", { class: "cmp-title" }, config.title ?? t("gallery.title")));
+    names.append(h("span", { class: "cmp-subtitle" }, this.picking ? t("gallery.pick_to_compare") : config.subtitle ?? this.context.text.tn("gallery.count", config.items.length)));
     this.info.append(names, h("span", { class: "cmp-note", role: "status" }));
     const button = (className: string, text: string, onClick: () => void, disabled = false): HTMLButtonElement => {
       const element = h("button", { type: "button", class: className }) as HTMLButtonElement;
@@ -167,11 +172,11 @@ export class Gallery implements View<GalleryConfig> {
     };
     if (config.items.length < 2) return;
     if (this.picking) {
-      this.info.append(button("ghost", words.cancel, () => this.stopPicking()));
+      this.info.append(button("ghost", t("common.cancel"), () => this.stopPicking()));
       const count = this.picked.length;
-      this.info.append(button("solid with-icon", count >= 2 ? `${words.compare} (${count})` : words.compare, () => this.compare(this.picked), count < 2));
+      this.info.append(button("solid with-icon", count >= 2 ? t("gallery.compare_count", { n: count }) : t("common.compare"), () => this.compare(this.picked), count < 2));
     } else {
-      this.info.append(button("solid with-icon", words.compare, () => {
+      this.info.append(button("solid with-icon", t("common.compare"), () => {
         if (config.items.length === 2) this.compare([0, 1]);
         else {
           this.picking = true;
@@ -234,9 +239,9 @@ export class Gallery implements View<GalleryConfig> {
       items: [{ ...config.items[this.current]!, number: this.current + 1 }],
       ...(config.title ? { title: config.title } : {}),
       ...(config.subtitle && !many ? { subtitle: config.subtitle } : {}),
-      ...(many ? { subtitle: `${this.current + 1} / ${count}` } : {}),
+      ...(many ? { subtitle: this.t("gallery.position", { n: this.current + 1, total: count }) } : {}),
     }, {
-      ...(many ? { back: { label: this.words.backToGallery, go: () => this.toGrid() }, step: (delta) => this.showOne(this.current + delta) } : {}),
+      ...(many ? { back: { label: this.t("gallery.back_to_gallery"), go: () => this.toGrid() }, step: (delta) => this.showOne(this.current + delta) } : {}),
       ...(this.offersFull() ? { full: () => this.request(this.context.mode === "fullscreen" ? "inline" : "fullscreen") } : {}),
     });
     this.viewer.setMode(this.context.mode);
@@ -246,6 +251,7 @@ export class Gallery implements View<GalleryConfig> {
     const config = this.config;
     if (!config || indexes.length < 2) return;
     const chosen = [...indexes].sort((a, b) => a - b);
+    this.compared = chosen;
     this.picking = false;
     this.picked = [];
     this.open = "compare";
@@ -253,10 +259,10 @@ export class Gallery implements View<GalleryConfig> {
     this.viewer.show({
       version: 1, kind: "compare", background: config.background, mode: chosen.length === 2 ? "slider" : "grid",
       items: chosen.map((index) => ({ ...config.items[index]!, number: index + 1 })),
-      title: this.words.compare,
+      title: this.t("common.compare"),
       ...(config.title ? { subtitle: config.title } : {}),
     }, {
-      back: { label: this.words.backToGallery, go: () => this.toGrid() },
+      back: { label: this.t("gallery.back_to_gallery"), go: () => this.toGrid() },
       ...(this.offersFull() ? { full: () => this.request(this.context.mode === "fullscreen" ? "inline" : "fullscreen") } : {}),
     });
     this.viewer.setMode(this.context.mode);

@@ -122,7 +122,7 @@ def media_page() -> str:
 def play_video(video_id: str) -> CallToolResult:
     config = mcp_media.video_config(
         f"https://media.example/v/{video_id}.mp4?sig=…",
-        title="Wan 2.2 · image to video", subtitle="seed 264244520",
+        title="Wan 2.2, image to video", subtitle="seed 264244520",
         chips=["5.1 s", "832 × 480", "16 fps"], fps=16, width=832, height=480)
     text, meta = mcp_media.tool_result(config, message="The video is on screen.")
     return CallToolResult(content=[TextContent(type="text", text=text)], meta=meta)
@@ -182,7 +182,7 @@ Answer the tool with the config in `_meta["mcp-media"]`:
   "version": 1,
   "kind": "video",
   "src": "https://media.example/v/a1.mp4?sig=…",
-  "title": "Wan 2.2 · image to video",
+  "title": "Wan 2.2, image to video",
   "subtitle": "seed 264244520",
   "chips": ["5.1 s", "832 × 480", "16 fps"],
   "fps": 16, "width": 832, "height": 480
@@ -262,12 +262,21 @@ not step or jump.
 A chat program that does not show MCP Apps still calls your tool; the user just sees
 no page. Tell your server's users the link there.
 
+## Languages
+
+The page speaks the language the chat program says (`locale` in the MCP Apps host
+context), or the browser's: English and Brazilian Portuguese today, English for any
+other. Every text it shows is in one JSON table per language in `src/locales`, by key
+(`player.play`). To add a language, copy `en.json` and translate it: no code changes.
+See [src/locales/README.md](src/locales/README.md). Titles, subtitles, labels and chips
+come from your server, in whatever language it writes them.
+
 ## Develop
 
 ```
 npm install         # builds too
 npm run build       # dist/index.html, copied to python/mcp_media/media.html
-npm test            # the config and the time arithmetic, without a browser
+npm test            # the config, the time arithmetic and the language tables, without a browser
 npm run e2e         # the built page in Chromium, framed by a stand-in chat program
 npm run playground  # dist/playground.html: the page with a stand-in chat, to try by hand
 pip install -e "python[test,example]" && pytest python
@@ -278,9 +287,10 @@ Node; CI fails when it is not the one the sources build. The videos the end-to-e
 play are in `tests/fixtures`, made by `tests/fixtures/make.py`.
 
 ```
-src/core/     the config, and time and frames (no DOM)
+src/core/     the config, time and frames, and the texts by language (no DOM)
 src/host/     the program that shows the page: `Host`, and MCP Apps over postMessage
-src/ui/       the page, the player and the comparison, their words in each language, icons and style
+src/locales/  the texts of the page, one JSON table per language
+src/ui/       the page, the player, the comparison and the gallery, icons and style
 python/       the page and the config for a Python server
 ```
 
