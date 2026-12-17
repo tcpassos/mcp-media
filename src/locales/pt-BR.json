@@ -63,5 +63,13 @@
   "gallery.pick_to_compare": "Selecione de duas a quatro imagens para comparar",
   "gallery.pick_most": "No máximo quatro",
   "gallery.position": "{n} / {total}",
-  "gallery.compare_count": "Comparar ({n})"
+  "gallery.compare_count": "Comparar ({n})",
+  "details.label": "Detalhes",
+  "details.open": "Mostrar {name}",
+  "details.copy": "Copiar texto",
+  "details.copied": "Copiado",
+  "details.selected": "Selecionado: aperte Ctrl+C",
+  "details.selected_mac": "Selecionado: aperte Cmd+C",
+  "details.close": "Fechar",
+  "details.cut": "Cortado aqui. O texto completo tem {n} caracteres."
 }

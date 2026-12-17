@@ -1,5 +1,6 @@
 import { fileName, type CompareConfig, type CompareImage, type CompareMode } from "../core/config.js";
 import type { DisplayMode } from "../host/host.js";
+import { DetailsPanel, type DetailGroup } from "./details.js";
 import { icon, type IconName } from "./icons.js";
 import { showImage } from "./images.js";
 import type { Context, View } from "./page.js";
@@ -112,6 +113,8 @@ export class Compare implements View<CompareConfig> {
   private layers: [HTMLElement, HTMLElement] | null = null;
   private scale: HTMLElement | null = null;
   private real: HTMLButtonElement | null = null;
+  /** The texts of the pictures on screen, behind one button. */
+  private readonly details: DetailsPanel;
 
   constructor(
     private readonly context: Context,
@@ -120,6 +123,7 @@ export class Compare implements View<CompareConfig> {
     root.classList.add("cmp");
     this.screen.append(this.cellsBox, this.controls, this.toast);
     root.append(this.screen, this.live, this.info);
+    this.details = new DetailsPanel(() => this.context.text, this.screen);
     this.wire();
   }
 
@@ -157,6 +161,7 @@ export class Compare implements View<CompareConfig> {
   }
 
   hide(): void {
+    this.details.dismiss();
     this.root.hidden = true;
   }
 
@@ -205,6 +210,7 @@ export class Compare implements View<CompareConfig> {
   }
 
   relabel(): void {
+    this.details.relabel();
     if (this.config) this.draw();
   }
 
@@ -346,6 +352,12 @@ export class Compare implements View<CompareConfig> {
     if (back && (this.inGrid || (!this.fromGrid && (this.solo === null || this.single)))) {
       this.controls.append(this.button("cmp-chip cmp-glass", "previous", back.label, back.go));
     }
+    const groups: DetailGroup[] = this.inGrid ? [] : this.shown.flatMap((index) => {
+      const item = this.items[index]!;
+      return item.details ? [{ label: String(this.number(item)), details: item.details }] : [];
+    });
+    this.details.set(groups);
+    if (groups.length) this.controls.append(this.details.button);
     if (this.inGrid) {
       // The grid's one instruction stays on screen: it is how a pair is opened.
       this.hint = h("div", { class: "cmp-hint cmp-glass" }, this.picked === null ? t("compare.pick_two") : t("compare.pick_second"));
@@ -811,6 +823,12 @@ export class Compare implements View<CompareConfig> {
 
   key(event: KeyboardEvent): void {
     if (!this.config || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (this.details.owns(event.target)) return; // the panel's own keys
+    if (event.key === "Escape" && this.details.isOpen) {
+      event.preventDefault();
+      this.details.setOpen(false);
+      return;
+    }
     const target = event.target as HTMLElement | null;
     const onButton = target?.tagName === "BUTTON" || target?.tagName === "A";
     const key = event.key;

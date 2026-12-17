@@ -2,6 +2,7 @@ import { fileName, type PlayerConfig } from "../core/config.js";
 import { clock, frameAt, frameCount, frameTime, SPEEDS, videoHeight } from "../core/time.js";
 import type { DisplayMode } from "../host/host.js";
 import type { Dom } from "./dom.js";
+import { DetailsPanel } from "./details.js";
 import { icon, type IconName } from "./icons.js";
 import type { Context, View } from "./page.js";
 
@@ -29,10 +30,15 @@ export class Player implements View<PlayerConfig> {
   private heard = 1;
   private openTimer: ReturnType<typeof setTimeout> | undefined;
 
+  /** The video's texts, behind a button among the controls. */
+  private readonly details: DetailsPanel;
+
   constructor(
     private readonly context: Context,
     private readonly dom: Dom,
   ) {
+    this.details = new DetailsPanel(() => this.context.text, dom.screen);
+    dom.controls.querySelector(".row")?.append(this.details.button);
     this.wire();
   }
 
@@ -50,9 +56,11 @@ export class Player implements View<PlayerConfig> {
 
   relabel(): void {
     this.label();
+    this.details.relabel();
   }
 
   hide(): void {
+    this.details.dismiss();
     this.dom.video.pause();
     this.dom.app.hidden = true;
   }
@@ -93,6 +101,7 @@ export class Player implements View<PlayerConfig> {
     const same = this.config?.src === config.src;
     this.config = config;
     dom.app.hidden = false;
+    this.details.set(config.details ? [{ details: config.details }] : []);
 
     dom.chips.replaceChildren(...config.chips.map((chip) => {
       const span = document.createElement("span");
@@ -230,6 +239,12 @@ export class Player implements View<PlayerConfig> {
 
   key(event: KeyboardEvent): void {
     if (!this.config || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (this.details.owns(event.target)) return; // the panel's own keys
+    if (event.key === "Escape" && this.details.isOpen) {
+      event.preventDefault();
+      this.details.setOpen(false);
+      return;
+    }
     const target = event.target as HTMLElement | null;
     const arrow = event.key.startsWith("Arrow");
     if (arrow && target === this.dom.volume) return; // its arrows are its own

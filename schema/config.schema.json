@@ -78,6 +78,80 @@
           "type": "string",
           "maxLength": 200,
           "description": "The name offered on download. Default: the last part of the URL's path."
+        },
+        "details": {
+          "type": "array",
+          "maxItems": 3,
+          "description": "Texts that go with it, shown only when the user asks: one button, and a panel over the media with a tab for each text and a copy button. The page knows nothing of what they are. Entries it would not show are left out, not refused.",
+          "items": {
+            "type": "object",
+            "required": [
+              "text"
+            ],
+            "properties": {
+              "title": {
+                "description": "The name of the text, on the button and its tab, in the user's language (\"Caption\", \"Prompt\"). Without it the page says \"Details\". One text, or the same text by language tag ({\"en\": ..., \"pt-BR\": ...}): the page shows the one of its own language, else English, else the first.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  {
+                    "type": "object",
+                    "maxProperties": 16,
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 40
+                    }
+                  }
+                ]
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Shown as plain text, never as HTML. Past 16000 characters the page cuts it and says so."
+              },
+              "length": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "How long the text was before the server cut it: the page says so."
+              },
+              "note": {
+                "description": "A short mark beside the title, such as where the text comes from. One text, or the same text by language tag ({\"en\": ..., \"pt-BR\": ...}): the page shows the one of its own language, else English, else the first.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  {
+                    "type": "object",
+                    "maxProperties": 16,
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 40
+                    }
+                  }
+                ]
+              },
+              "note_title": {
+                "description": "What the note means, shown on hover. One text, or the same text by language tag ({\"en\": ..., \"pt-BR\": ...}): the page shows the one of its own language, else English, else the first.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "object",
+                    "maxProperties": 16,
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  }
+                ]
+              }
+            }
+          }
         }
       },
       "dependentRequired": {
@@ -166,6 +240,80 @@
                 "type": "string",
                 "maxLength": 200,
                 "description": "The name offered on download. Default: the last part of the URL's path."
+              },
+              "details": {
+                "type": "array",
+                "maxItems": 3,
+                "description": "Texts that go with it, shown only when the user asks: one button, and a panel over the media with a tab for each text and a copy button. The page knows nothing of what they are. Entries it would not show are left out, not refused.",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "text"
+                  ],
+                  "properties": {
+                    "title": {
+                      "description": "The name of the text, on the button and its tab, in the user's language (\"Caption\", \"Prompt\"). Without it the page says \"Details\". One text, or the same text by language tag ({\"en\": ..., \"pt-BR\": ...}): the page shows the one of its own language, else English, else the first.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 40
+                        },
+                        {
+                          "type": "object",
+                          "maxProperties": 16,
+                          "additionalProperties": {
+                            "type": "string",
+                            "maxLength": 40
+                          }
+                        }
+                      ]
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Shown as plain text, never as HTML. Past 16000 characters the page cuts it and says so."
+                    },
+                    "length": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "How long the text was before the server cut it: the page says so."
+                    },
+                    "note": {
+                      "description": "A short mark beside the title, such as where the text comes from. One text, or the same text by language tag ({\"en\": ..., \"pt-BR\": ...}): the page shows the one of its own language, else English, else the first.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 40
+                        },
+                        {
+                          "type": "object",
+                          "maxProperties": 16,
+                          "additionalProperties": {
+                            "type": "string",
+                            "maxLength": 40
+                          }
+                        }
+                      ]
+                    },
+                    "note_title": {
+                      "description": "What the note means, shown on hover. One text, or the same text by language tag ({\"en\": ..., \"pt-BR\": ...}): the page shows the one of its own language, else English, else the first.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        {
+                          "type": "object",
+                          "maxProperties": 16,
+                          "additionalProperties": {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
               }
             },
             "dependentRequired": {
@@ -288,6 +436,80 @@
                 "type": "string",
                 "maxLength": 200,
                 "description": "The name offered on download. Default: the last part of the URL's path."
+              },
+              "details": {
+                "type": "array",
+                "maxItems": 3,
+                "description": "Texts that go with it, shown only when the user asks: one button, and a panel over the media with a tab for each text and a copy button. The page knows nothing of what they are. Entries it would not show are left out, not refused.",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "text"
+                  ],
+                  "properties": {
+                    "title": {
+                      "description": "The name of the text, on the button and its tab, in the user's language (\"Caption\", \"Prompt\"). Without it the page says \"Details\". One text, or the same text by language tag ({\"en\": ..., \"pt-BR\": ...}): the page shows the one of its own language, else English, else the first.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 40
+                        },
+                        {
+                          "type": "object",
+                          "maxProperties": 16,
+                          "additionalProperties": {
+                            "type": "string",
+                            "maxLength": 40
+                          }
+                        }
+                      ]
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Shown as plain text, never as HTML. Past 16000 characters the page cuts it and says so."
+                    },
+                    "length": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "How long the text was before the server cut it: the page says so."
+                    },
+                    "note": {
+                      "description": "A short mark beside the title, such as where the text comes from. One text, or the same text by language tag ({\"en\": ..., \"pt-BR\": ...}): the page shows the one of its own language, else English, else the first.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 40
+                        },
+                        {
+                          "type": "object",
+                          "maxProperties": 16,
+                          "additionalProperties": {
+                            "type": "string",
+                            "maxLength": 40
+                          }
+                        }
+                      ]
+                    },
+                    "note_title": {
+                      "description": "What the note means, shown on hover. One text, or the same text by language tag ({\"en\": ..., \"pt-BR\": ...}): the page shows the one of its own language, else English, else the first.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        {
+                          "type": "object",
+                          "maxProperties": 16,
+                          "additionalProperties": {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
               }
             },
             "dependentRequired": {

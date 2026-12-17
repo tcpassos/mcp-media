@@ -155,6 +155,7 @@ await scenario("uses the host to open, download and fill the window", {
 }, async ({ page, app }) => {
   await ready(app);
   await app.locator("#open").click();
+  await page.waitForFunction(() => window.calls.some((c) => c.method === "ui/open-link"));
   assert.deepEqual(await calls(page, "ui/open-link"), [{ url: `${ORIGIN}/clip.webm` }]);
   await app.locator("#download").click();
   await page.waitForFunction(() => window.calls.some((c) => c.method === "ui/download-file"));
@@ -482,6 +483,60 @@ await scenario("a gallery of pictures by URL, after a comparison, takes its plac
   await app.locator("#gallery .gal-sheet .cmp-act .solid").click(); // two pictures: straight to the comparison
   await app.locator("#gallery .gal-viewer .cmp-cell img").first().waitFor();
   assert.equal(await app.locator("#gallery .gal-viewer .cmp-act .solid").count(), 1, "pictures by URL can be opened");
+});
+
+const words = { title: "Prompt", text: "a cat on a mat, soft light" };
+await scenario("texts of a picture open over it, by tab, copy and close", {
+  sandbox: true, csp: APP_CSP, capabilities: { serverResources: {} }, resources, width: 760,
+  toolResult: result(gallery([byBytes("large", { details: [words, { title: "Negative", text: "blurry", note: "from 2", note_title: "Made from picture 2" }] })])),
+}, async ({ app }) => {
+  const viewer = app.locator("#gallery .gal-viewer");
+  const open = viewer.locator(".det-open");
+  await open.waitFor();
+  assert.equal((await open.textContent()).trim(), "Prompt, Negative", "the button says the server's names");
+  assert.equal(await viewer.locator(".det-panel").isHidden(), true);
+  await open.click();
+  const panel = viewer.locator(".det-panel.on");
+  await panel.waitFor();
+  assert.equal(await viewer.locator(".det-text").textContent(), "a cat on a mat, soft light");
+  await viewer.locator(".det-tab").nth(1).click();
+  assert.equal(await viewer.locator(".det-text").textContent(), "blurry");
+  assert.equal(await viewer.locator(".det-note").textContent(), "from 2");
+  await viewer.locator(".det-text").press("ArrowRight"); // keys in the panel are not the viewer's
+  assert.equal(await viewer.locator(".det-text").textContent(), "blurry", "the arrow scrolls the text, it does not step the picture");
+  await viewer.locator(".det-copy").click(); // a framed page may not write the clipboard: the text is selected
+  await viewer.locator(".det-said.on").waitFor();
+  await viewer.locator(".det-copy").press("Escape");
+  await viewer.locator(".det-panel").waitFor({ state: "hidden" });
+  assert.equal(await viewer.isVisible(), true, "Escape closed the panel, not the picture");
+});
+
+await scenario("a picture with no texts has no button, and a video has its own", {
+  sandbox: true, csp: APP_CSP, capabilities: { serverResources: {} }, resources,
+  toolResult: result(gallery([byBytes("large")])),
+}, async ({ page, app }) => {
+  await app.locator("#gallery .gal-viewer .cmp-zoom").waitFor();
+  assert.equal(await app.locator("#gallery .det-open:visible").count(), 0);
+  await page.evaluate((r) => window.sendResult(r), result(config({ details: [{ text: "x".repeat(20000) }] })));
+  const open = app.locator("#controls .det-open");
+  await open.waitFor();
+  assert.equal((await open.textContent()).trim(), "Details", "no title: the page's own neutral name");
+  await open.click();
+  await app.locator("#screen .det-panel.on").waitFor();
+  assert.match(await app.locator("#screen .det-cut").textContent(), /20,000/);
+  assert.equal((await app.locator("#screen .det-text").textContent()).length, 16000);
+  const paused = await app.locator("#screen video").evaluate((v) => v.paused);
+  await page.waitForTimeout(500); // the slide in
+  const [shown, under] = [await app.locator("#screen .det-panel").boundingBox(), await app.locator("#screen video").boundingBox()];
+  assert.ok(under.y + under.height > shown.y + shown.height + 40, "the video shows below the panel");
+  await app.locator("#screen video").click({ position: { x: 20, y: shown.y + shown.height - under.y + 20 }, force: true });
+  await app.locator("#screen .det-panel").waitFor({ state: "hidden" });
+  assert.equal(await app.locator("#screen video").evaluate((v) => v.paused), paused, "the press that closed the panel did not also play or pause");
+  await open.click();
+  await app.locator("#screen .det-panel.on").waitFor();
+  await page.evaluate((r) => window.sendResult(r), result(gallery([byBytes("large")])));
+  await app.locator("#gallery .gal-viewer .cmp-zoom").waitFor();
+  assert.equal(await app.locator("#screen .det-panel").evaluate((p) => p.hidden), true, "a view hidden with its panel open leaves it hidden");
 });
 
 await browser.close();
