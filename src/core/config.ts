@@ -1,3 +1,5 @@
+import { cleanTag, FALLBACK, pickTag } from "./i18n.js";
+
 /**
  * What a server tells the player: the video and the words around it. It arrives with
  * the result of the tool that opened the page (see `findConfig`).
@@ -30,7 +32,32 @@ export interface PlayerConfig {
   readonly loop: boolean;
   /** The file name to offer when the user downloads the video. */
   readonly filename?: string;
+  /** Texts shown on request over the video. */
+  readonly details?: readonly Detail[];
 }
+
+/**
+ * A text that goes with a picture or a video, shown only when the user asks for it:
+ * a long caption, the words a picture was made from, notes. The page knows nothing of
+ * what it is: the server names it with `title`.
+ */
+export interface Detail {
+  /** The name of the text, on its button and tab: "Caption", "Prompt". */
+  readonly title?: Words;
+  readonly text: string;
+  /** How long the text was before it was cut, when it was cut (by the server or the page). */
+  readonly length?: number;
+  /** A short mark beside the title, such as where the text comes from, and what it means, on hover. */
+  readonly note?: Words;
+  readonly noteTitle?: Words;
+}
+
+/**
+ * A short text a server names something with: one text, or the same text in several
+ * languages by tag (`{"en": "Prompt", "pt-BR": "Prompt"}`), of which the page shows the
+ * one of its own language (see `wordsIn`).
+ */
+export type Words = string | Readonly<Record<string, string>>;
 
 /**
  * One picture, in a comparison or a gallery. It comes by URL (`src`), or as bytes the
@@ -54,6 +81,8 @@ export interface MediaImage {
   readonly height?: number;
   /** The file name to offer when the user downloads it, or to show when it cannot be downloaded. */
   readonly filename?: string;
+  /** Texts shown on request over the picture. */
+  readonly details?: readonly Detail[];
   /** The number on its label, when not its place in the list: set by the page, never read from a server. */
   readonly number?: number;
 }
@@ -108,7 +137,20 @@ export interface PlayerConfigMessage {
   audio?: boolean;
   loop?: boolean;
   filename?: string;
+  details?: DetailMessage[];
 }
+
+/** A text of a picture or a video as a server writes it. */
+export interface DetailMessage {
+  title?: WordsMessage;
+  text: string;
+  length?: number;
+  note?: WordsMessage;
+  note_title?: WordsMessage;
+}
+
+/** A text, or the same text by language tag. */
+export type WordsMessage = string | Record<string, string>;
 
 /** One picture as a server writes it: `src`, `resource`, or both (`src` is used first). */
 export interface MediaImageMessage {
@@ -121,6 +163,7 @@ export interface MediaImageMessage {
   width?: number;
   height?: number;
   filename?: string;
+  details?: DetailMessage[];
 }
 
 /** The config as a server writes it: what `parseConfig` accepts for a comparison. */
@@ -160,6 +203,11 @@ export const GALLERY_MAX = 24;
 /** The longest `thumb`, in characters: about 64 KB of picture. */
 export const THUMB_MAX = 90_000;
 const RESOURCE_LENGTH = 2048;
+/** Most texts of one picture or video, and the longest of each part. */
+export const DETAILS_MAX = 3;
+export const DETAIL_TEXT_MAX = 16_000;
+const DETAIL_TITLE_LENGTH = 40;
+const DETAIL_NOTE_TITLE_LENGTH = 200;
 const THUMB = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 
 export class ConfigError extends Error {}
@@ -216,6 +264,70 @@ function shape(value: Record<string, unknown>, field: string): { width?: number;
   return width && height ? { width, height } : {};
 }
 
+/** A short text, or nothing when it is not one: for a `details` entry, which is left out rather than refused. */
+function soft(value: unknown, most: number): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed ? trimmed.slice(0, most) : undefined;
+}
+
+/** At most this many languages in one `Words`. */
+const WORDS_LANGUAGES = 16;
+
+/** A `Words`, or nothing when it is not one: one text, or a map of language tags to texts. */
+function softWords(value: unknown, most: number): Words | undefined {
+  if (!isObject(value)) return soft(value, most);
+  const out: Record<string, string> = {};
+  for (const [tag, words] of Object.entries(value).slice(0, WORDS_LANGUAGES)) {
+    const clean = cleanTag(tag);
+    const text = soft(words, most);
+    if (clean && text) out[clean] = text;
+  }
+  const tags = Object.keys(out);
+  if (!tags.length) return undefined;
+  return tags.length === 1 ? out[tags[0]!] : out;
+}
+
+/**
+ * The text of a `Words` for a language: the same tag, then the same language, then
+ * English, then the first one given.
+ */
+export function wordsIn(words: Words, tag: string): string;
+export function wordsIn(words: Words | undefined, tag: string): string | undefined;
+export function wordsIn(words: Words | undefined, tag: string): string | undefined {
+  if (words === undefined || typeof words === "string") return words;
+  const tags = Object.keys(words);
+  return words[pickTag(tags, tag)] ?? words[FALLBACK] ?? words[tags[0]!];
+}
+
+/**
+ * The texts of a picture or a video. Like `thumb`, what the page would not show is left
+ * out, never refused: the picture still comes. A text over the limit is cut, and the page
+ * says so with its full length.
+ */
+export function parseDetails(value: unknown): Detail[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const details: Detail[] = [];
+  for (const entry of value) {
+    if (details.length >= DETAILS_MAX) break;
+    if (!isObject(entry) || typeof entry["text"] !== "string") continue;
+    const full = entry["text"].replace(/\r\n?/g, "\n").trim();
+    if (!full) continue;
+    const detail: { -readonly [K in keyof Detail]: Detail[K] } = { text: full.slice(0, DETAIL_TEXT_MAX) };
+    const given = entry["length"];
+    const length = Math.max(full.length, typeof given === "number" && Number.isFinite(given) ? Math.floor(given) : 0);
+    if (length > detail.text.length) detail.length = length;
+    const title = softWords(entry["title"], DETAIL_TITLE_LENGTH);
+    if (title) detail.title = title;
+    const note = softWords(entry["note"], DETAIL_TITLE_LENGTH);
+    if (note) detail.note = note;
+    const noteTitle = softWords(entry["note_title"], DETAIL_NOTE_TITLE_LENGTH);
+    if (noteTitle) detail.noteTitle = noteTitle;
+    details.push(detail);
+  }
+  return details.length ? details : undefined;
+}
+
 function parseVideo(value: Record<string, unknown>): PlayerConfig {
   const chips = value["chips"] ?? [];
   if (!Array.isArray(chips)) throw new ConfigError("chips must be a list of text");
@@ -242,6 +354,8 @@ function parseVideo(value: Record<string, unknown>): PlayerConfig {
   const fps = positive(value["fps"], "fps", 1000);
   if (fps) config.fps = fps;
   Object.assign(config, shape(value, ""));
+  const details = parseDetails(value["details"]);
+  if (details) config.details = details;
   return config;
 }
 
@@ -298,6 +412,8 @@ function parseImage(item: unknown, index: number, what: string): MediaImage {
   const filename = text(item["filename"], `${field}filename`);
   if (filename) image.filename = filename;
   Object.assign(image, shape(item, field));
+  const details = parseDetails(item["details"]);
+  if (details) image.details = details;
   return image;
 }
 

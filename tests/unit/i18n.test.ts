@@ -23,7 +23,7 @@ describe("the tables", () => {
     describe(tag, () => {
       it("is flat text with named keys", () => {
         for (const [key, value] of Object.entries(table)) {
-          expect(key).toMatch(/^(common|page|player|compare|gallery)\.[a-z0-9_]+(\.[a-z]+)?$/);
+          expect(key).toMatch(/^(common|page|player|compare|gallery|details)\.[a-z0-9_]+(\.[a-z]+)?$/);
           expect(typeof value).toBe("string");
           expect(value.trim()).not.toBe("");
         }

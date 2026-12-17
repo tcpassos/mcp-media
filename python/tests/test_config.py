@@ -117,3 +117,31 @@ def test_a_gallery_takes_one_to_24_and_a_comparison_bytes_too():
         mcp_media.gallery_config([mcp_media.gallery_image(resource=f"s://i/{n}") for n in range(25)])
     pair = [mcp_media.compare_image(resource="s://i/1"), mcp_media.compare_image("https://x.example/2.png")]
     assert [item.get("resource", item.get("src")) for item in mcp_media.compare_config(pair)["items"]] == ["s://i/1", "https://x.example/2.png"]
+
+
+def test_details_go_with_a_picture_and_a_video():
+    caption = mcp_media.detail("  a cat\r\non a mat ", "Caption", note="from 2", note_title="Made from picture 2")
+    assert caption == {"text": "a cat\non a mat", "title": "Caption", "note": "from 2", "note_title": "Made from picture 2"}
+    image = mcp_media.gallery_image("https://x.example/1.png", details=[caption])
+    assert image["details"] == [caption]
+    video = mcp_media.video_config("https://x.example/v.mp4", details=[mcp_media.detail("words")])
+    assert video["details"] == [{"text": "words"}]
+    assert "details" not in mcp_media.video_config("https://x.example/v.mp4", details=[])
+
+
+def test_a_long_detail_is_cut_and_says_how_long_it_was():
+    entry = mcp_media.detail("x" * (mcp_media.DETAIL_TEXT_MAX + 5))
+    assert len(entry["text"]) == mcp_media.DETAIL_TEXT_MAX and entry["length"] == mcp_media.DETAIL_TEXT_MAX + 5
+    with pytest.raises(ValueError, match="empty"):
+        mcp_media.detail("  ")
+    with pytest.raises(ValueError, match="at most 3"):
+        mcp_media.gallery_image("https://x.example/1.png", details=[mcp_media.detail("a")] * 4)
+    with pytest.raises(ValueError, match="come from detail"):
+        mcp_media.gallery_image("https://x.example/1.png", details=[{"title": "x"}])
+
+
+def test_a_detail_can_name_itself_in_several_languages():
+    entry = mcp_media.detail("a cat", {"en": " Prompt ", "pt-BR": "Prompt", "es": " "}, note={"en": "from the source"})
+    assert entry == {"text": "a cat", "title": {"en": "Prompt", "pt-BR": "Prompt"}, "note": {"en": "from the source"}}
+    with pytest.raises(ValueError, match="language tag"):
+        mcp_media.detail("a cat", {"en": 3})

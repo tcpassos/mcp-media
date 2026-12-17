@@ -87,6 +87,27 @@ of one of your server's resources) and a small `thumb`:
 Tested in Claude Desktop (Windows): a 16 MB picture is read and shown in under 0.2 s.
 Cursor (3.34) says it shows MCP Apps but does not open the page.
 
+## Texts that go with a picture or a video
+
+Any picture or video can carry up to three texts the user opens on request: a long
+caption, the words a picture was made from, notes. Give it `details`, each with the
+`text` and a `title` that names it in the user's language ("Caption", "Prompt"). The
+page knows nothing of what they are.
+
+- One quiet button among the controls, named after the texts ("Details" when they
+  have no title). It opens a glass panel over the top of the picture, with a tab for
+  each text, a copy button and a close button; `Esc` or a click outside closes it. In
+  a comparison the panel has the texts of every picture on screen, by number.
+- A `note` is a short mark beside the title (where the text comes from), and
+  `note_title` what it means, on hover.
+- A server that does not know the user's language gives `title`, `note` and
+  `note_title` by language tag instead (`{"en": "Prompt", "pt-BR": "Prompt"}`): the
+  page shows the one of its own language, else English, else the first.
+- Plain text, never HTML. Past 16,000 characters the page cuts it and says how long it
+  was. A `details` entry the page would not show is left out, never refused.
+- A chat program may not let the page write to the clipboard: then Copy selects the
+  text for the user to copy.
+
 ## How it works
 
 ```
@@ -158,6 +179,12 @@ def compare_images(ids: list[str]) -> CallToolResult:
         config, pictures={str(n): i for n, i in enumerate(ids, 1)},
         message="The pictures are on screen, numbered. Wait for the user to say which to keep.")
     return CallToolResult(content=[TextContent(type="text", text=text)], meta=meta)
+```
+
+Texts on request go with `details`, each made with `detail`:
+
+```python
+image = mcp_media.gallery_image(url, "Seed 42", details=[mcp_media.detail("a cat on a mat", "Caption")])
 ```
 
 `resource_meta` keeps only the origin of what you give it (`https://host:port`): that

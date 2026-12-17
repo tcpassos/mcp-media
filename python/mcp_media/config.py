@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+from collections.abc import Mapping
 import json
 import re
 import math
@@ -31,6 +32,73 @@ def _positive(value: float | int | None, field: str, most: float) -> float | int
     return value
 
 
+#: Most texts of one picture or video, and the longest text the page shows.
+DETAILS_MAX = 3
+DETAIL_TEXT_MAX = 16_000
+
+
+#: A short text, or the same text by language tag: {"en": "Prompt", "pt-BR": "Prompt"}.
+Words = str | Mapping[str, str]
+
+
+def detail(text: str, title: Words | None = None, *, note: Words | None = None,
+           note_title: Words | None = None) -> dict[str, Any]:
+    """A text that goes with a picture or a video, for their `details`: shown only when
+    the user asks, behind one button, in a panel over the picture with a tab per text and
+    a copy button. It can be anything (a long caption, the words a picture was made from,
+    notes): the page knows nothing of what it is. `title` names it on the button and its
+    tab ("Caption", "Prompt"), in the user's language; without it the page says "Details".
+    `note` is a short mark beside the title (where the text comes from), and `note_title`
+    what it means, shown on hover. Each of the three is one text, or the same text by
+    language tag (`{"en": "Prompt", "pt-BR": "Prompt"}`) when the server does not know the
+    user's language: the page shows the one of its own, else English, else the first.
+
+    A text longer than the page shows is cut here, and the page says how long it was.
+    """
+    if not isinstance(text, str):
+        raise ValueError("text must be text")
+    full = text.replace("\r\n", "\n").strip()
+    if not full:
+        raise ValueError("text is empty")
+    entry: dict[str, Any] = {"text": full[:DETAIL_TEXT_MAX]}
+    if len(full) > DETAIL_TEXT_MAX:
+        entry["length"] = len(full)
+    for key, value, most in (("title", title, 40), ("note", note, 40), ("note_title", note_title, 200)):
+        if value is None:
+            continue
+        words = _words(value, key, most)
+        if words:
+            entry[key] = words
+    return entry
+
+
+def _words(value: Words, key: str, most: int) -> str | dict[str, str] | None:
+    if isinstance(value, str):
+        return value.strip()[:most] or None
+    if not isinstance(value, Mapping):
+        raise ValueError(f"{key} must be text, or text by language tag")
+    out = {}
+    for tag, words in value.items():
+        if not isinstance(tag, str) or not tag.strip() or not isinstance(words, str):
+            raise ValueError(f"{key} must be text, or text by language tag")
+        if words.strip():
+            out[tag.strip()] = words.strip()[:most]
+    if len(out) > 16:
+        raise ValueError(f"{key} has more than 16 languages")
+    return out or None
+
+
+def _details(details: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
+    if not details:
+        return None
+    if not isinstance(details, (list, tuple)) or len(details) > DETAILS_MAX:
+        raise ValueError(f"give at most {DETAILS_MAX} details")
+    for index, entry in enumerate(details):
+        if not isinstance(entry, dict) or not isinstance(entry.get("text"), str):
+            raise ValueError(f"details[{index}] must come from detail")
+    return [dict(entry) for entry in details]
+
+
 def video_config(
     src: str,
     *,
@@ -44,6 +112,7 @@ def video_config(
     loop: bool = True,
     poster: str | None = None,
     filename: str | None = None,
+    details: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """A config for the page to play a video.
 
@@ -57,6 +126,7 @@ def video_config(
     loads. `audio` says the video has sound: only then is there a sound button (a
     browser cannot tell). `loop` (on by default) starts the video again at its end.
     `filename` is the name offered on download (default: the last part of the URL).
+    `details` are texts the user can open over the video, each made with `detail`.
     """
     _web_url(src, "src")
     config: dict[str, Any] = {"version": 1, "kind": "video", "src": src}
@@ -87,6 +157,9 @@ def video_config(
         config["audio"] = True
     if not loop:
         config["loop"] = False
+    kept_details = _details(details)
+    if kept_details:
+        config["details"] = kept_details
     return config
 
 
@@ -138,6 +211,7 @@ def compare_image(
     width: int | None = None,
     height: int | None = None,
     filename: str | None = None,
+    details: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """One picture of a comparison or a gallery, for `compare_config` and `gallery_config`.
 
@@ -152,7 +226,8 @@ def compare_image(
     picture, so the user can answer "the 2" in the chat. `meta` is a short, quieter text
     beside the label, such as the size. `width` and `height` give the page its shape
     before it loads. `filename` is the name offered on download, or shown when the
-    picture came as bytes.
+    picture came as bytes. `details` are texts the user can open over the picture, each
+    made with `detail` (in a comparison, those of every picture on screen).
     """
     if src is None and resource is None:
         raise ValueError("give src or resource")
@@ -177,6 +252,9 @@ def compare_image(
         _positive(width, "width", 100_000)
         _positive(height, "height", 100_000)
         image["width"], image["height"] = width, height
+    kept_details = _details(details)
+    if kept_details:
+        image["details"] = kept_details
     return image
 
 

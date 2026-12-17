@@ -19,6 +19,10 @@ const PATHS = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   divider: '<path d="m9 7-5 5 5 5M15 7l5 5-5 5"/>',
   caret: '<path d="m6 15 6-6 6 6"/>',
+  text: '<path d="M4 6h16M4 11h16M4 16h10"/>',
+  clipboard: '<rect x="6" y="4.500" width="12" height="16" rx="2"/><path d="M9.500 4.500v-.700c0-.700.500-1.300 1.200-1.300h2.600c.700 0 1.200.600 1.200 1.300v.700M9 10h6M9 13.500h6M9 17h3.500"/>',
+  check: '<path class="draw" d="M5 12.500l4.500 4.500L19 7.500"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
 } as const;
 
 export type IconName = keyof typeof PATHS;

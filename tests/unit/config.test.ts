@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ConfigError, fileName, findConfig, parseConfig as parseAny, type CompareConfig, type PlayerConfig } from "../../src/core/config.js";
+import { ConfigError, DETAIL_TEXT_MAX, wordsIn, fileName, findConfig, parseConfig as parseAny, type CompareConfig, type PlayerConfig } from "../../src/core/config.js";
 
 const base = { version: 1, src: "https://pod.example/media/a%20b.mp4?sig=x" };
 const parseConfig = (value: unknown) => parseAny(value) as PlayerConfig;
+const parseMedia = parseAny;
 const parseCompare = (value: unknown) => parseAny(value) as CompareConfig;
 const picture = (n: number, extra = {}) => ({ src: `https://pod.example/i/${n}.png`, label: `Seed ${n}`, ...extra });
 const compare = (count = 2, extra = {}) => ({ version: 1, kind: "compare", items: Array.from({ length: count }, (_, i) => picture(i + 1)), ...extra });
@@ -141,5 +142,49 @@ describe("parseConfig, pictures as bytes and a gallery", () => {
   it("names a resource's file by the last part of its path", () => {
     expect(fileName({ resource: "arthouse://image/g7" }, "image")).toBe("g7");
     expect(fileName({}, "image")).toBe("image");
+  });
+});
+
+describe("details", () => {
+  const image = (details: unknown) => ({ version: 1, kind: "gallery", items: [{ src: "https://x.test/a.png", details }] });
+
+  it("keeps the texts of a picture and of a video, with their names and notes", () => {
+    const config = parseMedia(image([{ title: "Prompt", text: "  a cat\r\non a mat ", note: "from 2", note_title: "Made from picture 2" }]));
+    expect(config.kind === "gallery" && config.items[0]!.details).toEqual([
+      { title: "Prompt", text: "a cat\non a mat", note: "from 2", noteTitle: "Made from picture 2" },
+    ]);
+    const video = parseMedia({ version: 1, src: "https://x.test/v.mp4", details: [{ text: "caption" }] });
+    expect(video.kind === "video" && video.details).toEqual([{ text: "caption" }]);
+  });
+
+  it("leaves out what it would not show, and never refuses the picture", () => {
+    const config = parseMedia(image([{ text: "" }, { text: 5 }, "x", null, { title: "A", text: "a" }, { text: "b" }, { text: "c" }, { text: "d" }]));
+    expect(config.kind === "gallery" && config.items[0]!.details?.map((d) => d.text)).toEqual(["a", "b", "c"]);
+    for (const bad of [undefined, null, "text", 3, {}, []]) {
+      const parsed = parseMedia(image(bad));
+      expect(parsed.kind === "gallery" && parsed.items[0]!.details).toBeUndefined();
+    }
+  });
+
+  it("cuts a long text and says how long it was", () => {
+    const long = "x".repeat(DETAIL_TEXT_MAX + 10);
+    const config = parseMedia(image([{ text: long }, { text: "short", length: 900 }, { text: "short", length: 2 }]));
+    const details = config.kind === "gallery" ? config.items[0]!.details! : [];
+    expect(details[0]!.text.length).toBe(DETAIL_TEXT_MAX);
+    expect(details[0]!.length).toBe(DETAIL_TEXT_MAX + 10);
+    expect(details[1]!.length).toBe(900);
+    expect(details[2]!.length).toBeUndefined();
+  });
+
+  it("takes names in several languages and shows the page's own", () => {
+    const config = parseMedia(image([{ text: "a", title: { en: "Prompt", pt_br: "Texto", "??": "x", es: 4 }, note: { en: "from it" } }]));
+    const detail = config.kind === "gallery" ? config.items[0]!.details![0]! : undefined;
+    expect(detail?.title).toEqual({ en: "Prompt", "pt-BR": "Texto" });
+    expect(detail?.note).toBe("from it");
+    expect(wordsIn(detail!.title!, "pt-BR")).toBe("Texto");
+    expect(wordsIn(detail!.title!, "pt")).toBe("Texto");
+    expect(wordsIn(detail!.title!, "de")).toBe("Prompt");
+    expect(wordsIn({ fr: "Invite" }, "de")).toBe("Invite");
+    expect(wordsIn(undefined, "en")).toBeUndefined();
   });
 });
