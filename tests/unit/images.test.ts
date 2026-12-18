@@ -162,3 +162,19 @@ describe("ImageReader once resources have worked", () => {
     expect(log).toEqual(["read s://image/1", "read s://image/bad", "call", "read s://image/2"]);
   });
 });
+
+describe("ImageReader after the chat refuses a tool call", () => {
+  it("calls no more tools, so the chat warns once at most", async () => {
+    let calls = 0;
+    const fake = {
+      callTool: async () => {
+        calls++;
+        throw new Error("Couldn't run that from the widget here.");
+      },
+    } as unknown as Host;
+    const reader = new ImageReader(fake, () => true);
+    await expect(reader.read({ tool: { name: "t", arguments: { id: 1 } } })).rejects.toThrow("Couldn't run");
+    await expect(reader.read({ tool: { name: "t", arguments: { id: 2 } } })).rejects.toThrow("Couldn't run");
+    expect(calls).toBe(1);
+  });
+});

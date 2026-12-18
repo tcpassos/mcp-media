@@ -496,6 +496,8 @@ await scenario("where the chat lets the page neither read nor call, a picture se
   await page.waitForTimeout(300); // the read and the call fail
   assert.equal(await app.locator("#gallery .gal-viewer .cmp-note").textContent(), "", "no reduced copy");
   assert.match(await viewerImg(app).getAttribute("src"), /^data:image\/png;base64,/, "the picture sent along stays");
+  assert.equal(await page.evaluate(() => window.calls.filter((c) => c.method === "tools/call").length), 0,
+    "no tool is called for a picture sent along: the chat would warn for nothing");
 });
 
 await scenario("a read that never comes leaves the thumbnail, and says so", {

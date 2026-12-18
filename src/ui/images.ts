@@ -90,6 +90,8 @@ export class ImageReader {
   private toolQuietUntil = 0;
   /** The chat program refused a resource read: pictures with a tool go to it directly. */
   private resourcesRefused = false;
+  /** Why the chat refused a tool call, after it did: the page calls no more. */
+  private toolsRefused = "";
   /** A resource read worked: a later failure is that picture's, not the chat's. */
   private resourcesWorked = false;
 
@@ -150,11 +152,15 @@ export class ImageReader {
     // After a read that got no answer, its answer may still come while the tool's does:
     // a chat that ignores reads is rare, and the tool is the only way left.
     if (Date.now() < this.toolQuietUntil) throw new ReadError("the chat is not answering the picture tool");
+    if (this.toolsRefused) throw new ReadError(this.toolsRefused);
     let result: ToolResult;
     try {
       result = await this.host.callTool!(tool.name, tool.arguments, TOOL_TIMEOUT_MS);
     } catch (error) {
+      // The chat refused the call itself (a tool's own failure comes as its result):
+      // it will refuse the next ones too, and may show the user a warning each time.
       if (/^no answer/.test(reasonOf(error))) this.toolQuietUntil = Date.now() + QUIET_MS;
+      else this.toolsRefused = reasonOf(error) || "the chat refused the picture tool";
       throw error;
     }
     return toolImage(result);
@@ -207,9 +213,11 @@ export async function showImage(img: HTMLImageElement, image: MediaImage, reader
   if (image.full) img.src = image.full;
   else if (image.thumb) img.src = image.thumb;
   const partial = image.full ? "full" : image.thumb ? "reduced" : "none";
-  if ((!image.resource && !image.tool) || !reader) return { came: partial };
+  if ((!image.resource && !(image.tool && !image.full)) || !reader) return { came: partial };
   try {
-    const url = await reader.read(image, isCurrent);
+    // With a whole picture already on screen, only the resource may bring the file:
+    // a tool the chat refuses would show the user a warning for nothing.
+    const url = await reader.read(image.full ? image.resource! : image, isCurrent);
     if (isCurrent()) img.src = url;
     return { came: "full" };
   } catch (error) {

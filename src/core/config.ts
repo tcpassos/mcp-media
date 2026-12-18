@@ -81,7 +81,8 @@ export interface MediaImage {
   /**
    * The whole picture, sent along: a `data:` URL of a PNG, JPEG or WebP. For a chat
    * program that lets the page neither read resources nor call tools (the Code tab of
-   * the Claude app); shown at once, before `resource` or `tool` is tried.
+   * the Claude app); shown at once. `resource` may still bring the file to replace it;
+   * `tool` is not called for a picture that has it.
    */
   readonly full?: string;
   /** What tells it from the others: "Original", "Seed 42". The page numbers each picture too. */
