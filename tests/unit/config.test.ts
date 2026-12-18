@@ -117,10 +117,19 @@ describe("parseConfig, pictures as bytes and a gallery", () => {
   });
 
   it("needs src or resource, and a resource that is a URI", () => {
-    expect(() => gallery([{ label: "x" }])).toThrow(/resource is needed/);
+    expect(() => gallery([{ label: "x" }])).toThrow(/thumb is needed/);
     expect(() => gallery([{ resource: "no scheme" }])).toThrow(/URI/);
     expect(() => gallery([{ resource: 3 }])).toThrow(/URI/);
     expect(() => gallery([])).toThrow(/at least one/);
+  });
+
+  it("takes a whole picture sent along, alone or beside a resource, and drops a bad one", () => {
+    const full = `data:image/webp;base64,${"A".repeat(200_000)}`;
+    expect(gallery([bytes(1, { full })]).items[0]!.full).toBe(full);
+    expect(gallery([{ full }]).items[0]).toEqual({ kind: "image", full });
+    expect(gallery([bytes(1, { full: "https://x.test/a.png" })]).items[0]!.full).toBeUndefined();
+    expect(() => gallery([{ full: "javascript:alert(1)" }])).toThrow(/thumb is needed/);
+    expect(gallery([{ thumb }]).items[0]).toEqual({ kind: "image", thumb });
   });
 
   it.each([

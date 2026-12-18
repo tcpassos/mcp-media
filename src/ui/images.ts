@@ -103,23 +103,33 @@ export class ImageReader {
   }
 }
 
+/** What `showImage` got: the whole picture, only its thumbnail, or nothing; and why not. */
+export interface Shown {
+  readonly came: "full" | "reduced" | "none";
+  readonly reason?: string;
+}
+
 /**
- * Puts a picture in an element: the thumbnail at once, then the picture itself, by URL
- * or read from the server. Answers whether the full picture came; a picture that only
- * has its thumbnail is shown reduced.
+ * Puts a picture in an element: the whole picture sent along, else the thumbnail at
+ * once, then the picture itself, by URL or read from the server. Answers whether the
+ * whole picture came; a picture that only has its thumbnail is shown reduced, with
+ * the reason.
  */
-export async function showImage(img: HTMLImageElement, image: MediaImage, reader: ImageReader | undefined, isCurrent: () => boolean): Promise<"full" | "reduced" | "none"> {
+export async function showImage(img: HTMLImageElement, image: MediaImage, reader: ImageReader | undefined, isCurrent: () => boolean): Promise<Shown> {
   if (image.src) {
     img.src = image.src;
-    return "full";
+    return { came: "full" };
   }
-  if (image.thumb) img.src = image.thumb;
-  if (!image.resource || !reader) return image.thumb ? "reduced" : "none";
+  if (image.full) img.src = image.full;
+  else if (image.thumb) img.src = image.thumb;
+  const partial = image.full ? "full" : image.thumb ? "reduced" : "none";
+  if (!image.resource || !reader) return { came: partial };
   try {
+    // The file itself, where the chat reads it: it replaces a compressed copy sent along.
     const url = await reader.read(image.resource, isCurrent);
     if (isCurrent()) img.src = url;
-    return "full";
-  } catch {
-    return image.thumb ? "reduced" : "none";
+    return { came: "full" };
+  } catch (error) {
+    return partial === "full" ? { came: "full" } : { came: partial, reason: (error instanceof Error ? error.message : String(error)).slice(0, 200) };
   }
 }

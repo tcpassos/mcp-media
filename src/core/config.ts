@@ -72,6 +72,12 @@ export interface MediaImage {
   readonly resource?: string;
   /** A small copy, shown while the picture loads and when it cannot: a `data:` URL of a PNG, JPEG or WebP. */
   readonly thumb?: string;
+  /**
+   * The whole picture, sent in the tool result: a `data:` URL of a PNG, JPEG or WebP.
+   * Shown at once, in any chat program; a `resource` given too may still replace it
+   * with the file.
+   */
+  readonly full?: string;
   /** What tells it from the others: "Original", "Seed 42". The page numbers each picture too. */
   readonly label?: string;
   /** A short, quieter text beside the label, such as the size. */
@@ -202,6 +208,8 @@ export const COMPARE_MAX = 4;
 export const GALLERY_MAX = 24;
 /** The longest `thumb`, in characters: about 64 KB of picture. */
 export const THUMB_MAX = 90_000;
+/** The longest `full`, in characters: about 6 MB of picture. */
+export const FULL_MAX = 8_400_000;
 const RESOURCE_LENGTH = 2048;
 /** Most texts of one picture or video, and the longest of each part. */
 export const DETAILS_MAX = 3;
@@ -402,9 +410,15 @@ function parseImage(item: unknown, index: number, what: string): MediaImage {
     }
     image.resource = resource;
   }
-  if (!image.src && !image.resource) throw new ConfigError(`${field}src or ${field}resource is needed`);
+  // A whole picture or a thumb the page would not show is left out.
+  const full = item["full"];
+  if (typeof full === "string" && full.length <= FULL_MAX && THUMB.test(full)) image.full = full;
   const thumb = item["thumb"];
   if (typeof thumb === "string" && thumb.length <= THUMB_MAX && THUMB.test(thumb)) image.thumb = thumb;
+  // A thumb alone is a picture shown reduced: one the server could not send whole.
+  if (!image.src && !image.resource && !image.full && !image.thumb) {
+    throw new ConfigError(`${field}src, ${field}resource, ${field}full or ${field}thumb is needed`);
+  }
   const label = text(item["label"], `${field}label`, LABEL_LENGTH);
   if (label) image.label = label;
   const meta = text(item["meta"], `${field}meta`, CHIP_LENGTH);

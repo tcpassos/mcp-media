@@ -185,8 +185,21 @@ def _text(value: str | None, field: str, most: int) -> str | None:
 #: Most pictures in a gallery; the longest `thumb`, in characters (about 64 KB of picture).
 GALLERY_MAX = 24
 THUMB_MAX = 90_000
+#: The longest `full`, in characters (about 6 MB of picture).
+FULL_MAX = 8_400_000
 _THUMB_TYPES = {"image/png", "image/jpeg", "image/webp"}
 _THUMB = re.compile(r"^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$")
+
+
+def full_url(data: bytes, mime_type: str) -> str:
+    """A `data:` URL of a whole picture, for `full`: PNG, JPEG or WebP, at most
+    `FULL_MAX` characters."""
+    if mime_type not in _THUMB_TYPES:
+        raise ValueError(f"a full picture is one of {', '.join(sorted(_THUMB_TYPES))}")
+    url = f"data:{mime_type};base64,{base64.b64encode(data).decode('ascii')}"
+    if len(url) > FULL_MAX:
+        raise ValueError(f"a full picture is at most {FULL_MAX} characters as a data: URL")
+    return url
 
 
 def data_url(data: bytes, mime_type: str) -> str:
@@ -207,6 +220,7 @@ def compare_image(
     *,
     resource: str | None = None,
     thumb: str | None = None,
+    full: str | None = None,
     meta: str | None = None,
     width: int | None = None,
     height: int | None = None,
@@ -222,6 +236,12 @@ def compare_image(
     the picture's bytes (`blob`) and an image `mimeType`. `thumb` is a small copy, from
     `data_url`, shown at once and in a gallery's grid; with `resource`, give one.
 
+    `full` is the whole picture, sent in the tool result (from `full_url`): shown at once
+    in any chat program, also one that lets the page neither read resources nor call
+    tools. It makes the result large and is kept with the conversation, so give it to
+    as many pictures as a total you choose allows (the others may go with `thumb` alone,
+    shown reduced); with `resource` too, the page may replace it with the file.
+
     `label` tells it from the others ("Original", "Seed 42"); the page also numbers every
     picture, so the user can answer "the 2" in the chat. `meta` is a short, quieter text
     beside the label, such as the size. `width` and `height` give the page its shape
@@ -229,8 +249,8 @@ def compare_image(
     picture came as bytes. `details` are texts the user can open over the picture, each
     made with `detail` (in a comparison, those of every picture on screen).
     """
-    if src is None and resource is None:
-        raise ValueError("give src or resource")
+    if src is None and resource is None and full is None and thumb is None:
+        raise ValueError("give src, resource, full or thumb")
     image: dict[str, Any] = {"kind": "image"}
     if src is not None:
         image["src"] = _web_url(src, "src")
@@ -238,6 +258,10 @@ def compare_image(
         if not isinstance(resource, str) or not re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", resource) or len(resource) > 2048:
             raise ValueError("resource must be a URI")
         image["resource"] = resource
+    if full is not None:
+        if not isinstance(full, str) or len(full) > FULL_MAX or not _THUMB.fullmatch(full):
+            raise ValueError("full must be a data: URL of a PNG, JPEG or WebP: use full_url")
+        image["full"] = full
     if thumb is not None:
         if not isinstance(thumb, str) or len(thumb) > THUMB_MAX or not _THUMB.fullmatch(thumb):
             raise ValueError("thumb must be a data: URL of a PNG, JPEG or WebP: use data_url")

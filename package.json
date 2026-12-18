@@ -1,6 +1,6 @@
 {
   "name": "mcp-media",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Media inside the chat, as an MCP App: a video player that plays, steps frame by frame, slows down and loops.",
   "scripts": {
     "test": "vitest run",

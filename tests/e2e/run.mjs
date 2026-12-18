@@ -467,6 +467,20 @@ await scenario("a grid of five opens one, steps through them, and compares two",
   await app.locator("#gallery .gal-sheet").waitFor();
 });
 
+await scenario("a whole picture sent along shows whole where the chat reads nothing, and the reason shows for one that is not", {
+  sandbox: true, csp: APP_CSP, capabilities: { serverResources: {} }, resources, refuseReads: true, width: 760,
+  toolResult: result(gallery([byBytes("large", { full: `data:image/png;base64,${fixture("large.png")}` }), byBytes("wide")])),
+}, async ({ page, app }) => {
+  await app.locator("#gallery .gal-tile").first().click();
+  await fullRead(app, largeWidth);
+  await page.waitForTimeout(300); // the read fails
+  assert.equal(await app.locator("#gallery .gal-viewer .cmp-note").textContent(), "", "no reduced copy");
+  await app.locator("#gallery .gal-viewer .cmp-screen").press("ArrowRight");
+  const note = app.locator("#gallery .gal-viewer .cmp-note").filter({ hasText: "reduced copy" });
+  await note.waitFor({ timeout: 9000 });
+  assert.match(await note.getAttribute("title"), /read_failed/, "the reason shows on hover");
+});
+
 await scenario("a read that never comes leaves the thumbnail, and says so", {
   csp: APP_CSP, ignoreReads: true, context: { locale: "pt-BR" },
   toolResult: result(gallery([byBytes("large")])),

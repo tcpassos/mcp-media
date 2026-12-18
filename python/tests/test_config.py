@@ -97,8 +97,22 @@ def test_a_gallery_of_pictures_by_bytes():
         {"kind": "image", "resource": "my-server://image/1", "thumb": thumb, "label": "Seed 1", "filename": "a.png"}]}
 
 
+def test_a_whole_picture_sent_along():
+    full = mcp_media.full_url(b"x" * 200_000, "image/webp")
+    assert mcp_media.gallery_image(full=full)["full"] == full
+    assert mcp_media.gallery_image(resource="s://i/1", full=full)["full"] == full
+    with pytest.raises(ValueError, match="full_url"):
+        mcp_media.gallery_image(full="https://x.example/a.png")
+    with pytest.raises(ValueError, match="at most"):
+        mcp_media.full_url(b"x" * 7_000_000, "image/png")
+    with pytest.raises(ValueError, match="one of"):
+        mcp_media.full_url(b"<svg/>", "image/svg+xml")
+    thumb = mcp_media.data_url(b"\x89PNG....", "image/png")
+    assert mcp_media.gallery_image(thumb=thumb) == {"kind": "image", "thumb": thumb}, "shown reduced"
+
+
 def test_a_picture_needs_src_or_resource_and_a_good_thumb():
-    with pytest.raises(ValueError, match="src or resource"):
+    with pytest.raises(ValueError, match="src, resource, full or thumb"):
         mcp_media.gallery_image(label="x")
     with pytest.raises(ValueError, match="URI"):
         mcp_media.gallery_image(resource="no scheme")
