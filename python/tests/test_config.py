@@ -112,6 +112,17 @@ def test_a_picture_by_a_tool_beside_or_instead_of_a_resource():
         mcp_media.gallery_image(resource="s://i/1", tool_arguments={"id": "1"})
 
 
+def test_a_whole_picture_sent_along():
+    full = mcp_media.full_url(b"x" * 200_000, "image/webp")
+    image = mcp_media.gallery_image(full=full, tool="t")
+    assert image["full"] == full
+    assert mcp_media.gallery_image(full=full)["full"] == full
+    with pytest.raises(ValueError, match="full_url"):
+        mcp_media.gallery_image(full="https://x.example/a.png")
+    with pytest.raises(ValueError, match="at most"):
+        mcp_media.full_url(b"x" * 7_000_000, "image/png")
+
+
 def test_an_image_block_for_a_picture_tool():
     assert mcp_media.image_block(b"\x89PNG", "image/png") == {"type": "image", "data": "iVBORw==", "mimeType": "image/png"}
     with pytest.raises(ValueError, match="one of"):
@@ -121,7 +132,7 @@ def test_an_image_block_for_a_picture_tool():
 
 
 def test_a_picture_needs_src_or_resource_and_a_good_thumb():
-    with pytest.raises(ValueError, match="src, resource or tool"):
+    with pytest.raises(ValueError, match="src, resource, tool or full"):
         mcp_media.gallery_image(label="x")
     with pytest.raises(ValueError, match="URI"):
         mcp_media.gallery_image(resource="no scheme")

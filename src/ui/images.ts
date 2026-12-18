@@ -202,14 +202,17 @@ export async function showImage(img: HTMLImageElement, image: MediaImage, reader
     img.src = image.src;
     return { came: "full" };
   }
-  if (image.thumb) img.src = image.thumb;
-  const partial = image.thumb ? "reduced" : "none";
+  // A whole picture sent along shows at once. The file itself is still asked for where
+  // it may come (the sent one may be a compressed copy), and replaces it if it does.
+  if (image.full) img.src = image.full;
+  else if (image.thumb) img.src = image.thumb;
+  const partial = image.full ? "full" : image.thumb ? "reduced" : "none";
   if ((!image.resource && !image.tool) || !reader) return { came: partial };
   try {
     const url = await reader.read(image, isCurrent);
     if (isCurrent()) img.src = url;
     return { came: "full" };
   } catch (error) {
-    return { came: partial, reason: reasonOf(error) };
+    return partial === "full" ? { came: "full" } : { came: partial, reason: reasonOf(error) };
   }
 }

@@ -488,6 +488,16 @@ await scenario("where the chat reads no resources, the pictures come by their to
   assert.ok(asked.slice(2).every((step) => step.startsWith("call ")), "after a refusal, straight to the tool");
 });
 
+await scenario("where the chat lets the page neither read nor call, a picture sent along shows whole", {
+  sandbox: true, csp: APP_CSP, capabilities: { serverResources: {} }, resources, refuseReads: true,
+  toolResult: result(gallery([byTool("large", { full: `data:image/png;base64,${fixture("large.png")}` })])),
+}, async ({ page, app }) => {
+  await fullRead(app, largeWidth);
+  await page.waitForTimeout(300); // the read and the call fail
+  assert.equal(await app.locator("#gallery .gal-viewer .cmp-note").textContent(), "", "no reduced copy");
+  assert.match(await viewerImg(app).getAttribute("src"), /^data:image\/png;base64,/, "the picture sent along stays");
+});
+
 await scenario("a read that never comes leaves the thumbnail, and says so", {
   csp: APP_CSP, ignoreReads: true, context: { locale: "pt-BR" },
   toolResult: result(gallery([byBytes("large")])),

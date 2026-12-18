@@ -124,6 +124,7 @@ export class Gallery implements View<GalleryConfig> {
     // until it is opened.
     if (image.thumb) img.src = image.thumb;
     else if (image.src) img.src = image.src;
+    else if (image.full) img.src = image.full;
     else element.classList.add("empty");
     element.addEventListener("click", () => this.press(index));
     return tile;

@@ -209,6 +209,12 @@
                 "pattern": "^[a-zA-Z][a-zA-Z0-9+.-]*:",
                 "description": "The picture as a resource of the server, which the page reads through the chat program (resources/read): it must answer with a blob and an image mimeType (PNG, JPEG, WebP, GIF or AVIF), at most about 16 MB. For a server with no address the user's browser can reach."
               },
+              "full": {
+                "type": "string",
+                "maxLength": 8400000,
+                "pattern": "^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$",
+                "description": "The whole picture, sent along, as a data: URL of a PNG, JPEG or WebP: for a chat program that lets the page neither read resources nor call tools. Shown at once. Large: it is kept with the conversation."
+              },
               "tool": {
                 "type": "object",
                 "required": [
@@ -356,6 +362,11 @@
               {
                 "required": [
                   "tool"
+                ]
+              },
+              {
+                "required": [
+                  "full"
                 ]
               }
             ]
@@ -428,6 +439,12 @@
                 "pattern": "^[a-zA-Z][a-zA-Z0-9+.-]*:",
                 "description": "The picture as a resource of the server, which the page reads through the chat program (resources/read): it must answer with a blob and an image mimeType (PNG, JPEG, WebP, GIF or AVIF), at most about 16 MB. For a server with no address the user's browser can reach."
               },
+              "full": {
+                "type": "string",
+                "maxLength": 8400000,
+                "pattern": "^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$",
+                "description": "The whole picture, sent along, as a data: URL of a PNG, JPEG or WebP: for a chat program that lets the page neither read resources nor call tools. Shown at once. Large: it is kept with the conversation."
+              },
               "tool": {
                 "type": "object",
                 "required": [
@@ -575,6 +592,11 @@
               {
                 "required": [
                   "tool"
+                ]
+              },
+              {
+                "required": [
+                  "full"
                 ]
               }
             ]
