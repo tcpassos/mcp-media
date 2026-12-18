@@ -115,6 +115,11 @@ page knows nothing of what they are.
   was. A `details` entry the page would not show is left out, never refused.
 - A chat program may not let the page write to the clipboard: then Copy selects the
   text for the user to copy.
+- In place of `text`, an entry can give `fields`: short named values (the settings a
+  picture was made with), each a `label` in the user's language, a `value` and an
+  optional quieter `aside` (a weight, a unit). The tab shows them as a list of name and
+  value, and Copy writes them one to a line (`Seed: 42`). Up to 40 fields.
+- With more than two texts the button says "Details" and names them all in its label.
 
 ## How it works
 
@@ -193,6 +198,12 @@ Texts on request go with `details`, each made with `detail`:
 
 ```python
 image = mcp_media.gallery_image(url, "Seed 42", details=[mcp_media.detail("a cat on a mat", "Caption")])
+```
+
+Named values go with `detail_fields`, each field `(label, value)` or `(label, value, aside)`:
+
+```python
+settings = mcp_media.detail_fields([("Sampler", "euler"), ("LoRA", "ink", "0.8"), ("Seed", "42")], "Settings")
 ```
 
 `resource_meta` keeps only the origin of what you give it (`https://host:port`): that

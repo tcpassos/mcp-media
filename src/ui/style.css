@@ -294,17 +294,22 @@ body.full .gal-sheet { height: 100vh; }
 .det-panel.on .det-head { transition-delay: .08s; }
 .det-panel.on .det-body { transition-delay: .13s; }
 .det-head { display: flex; align-items: center; gap: 4px; padding: 8px 8px 4px 16px; flex: none; min-width: 0; }
-.det-tabs { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; margin-left: -8px; }
+.det-tabs { display: flex; gap: 2px; flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; margin-left: -8px; }
+.det-tabs.over-l { -webkit-mask-image: linear-gradient(to right, transparent, #000 16px); mask-image: linear-gradient(to right, transparent, #000 16px); }
+.det-tabs.over-r { -webkit-mask-image: linear-gradient(to left, transparent, #000 16px); mask-image: linear-gradient(to left, transparent, #000 16px); }
+.det-tabs.over-l.over-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent); mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent); }
 .det-tabs.single { margin-left: 0; }
 .det-tab { padding: 4px 8px; border-radius: 6px; font-size: 13px; font-weight: 500; color: #f1f1f59e; white-space: nowrap;
            transition: color .14s, background .14s; }
 .det-tab:hover { color: #fff; }
 .det-tab[aria-selected=true] { color: #fff; background: #ffffff1a; box-shadow: inset 0 1px 0 #ffffff14; }
 .det-tabs.single .det-tab { padding-left: 0; color: #fff; background: none; box-shadow: none; cursor: default; }
-.det-note { font-size: 12px; line-height: 18px; padding: 0 8px; border-radius: 999px; border: 1px solid #ffffff2e; color: #f1f1f5b8; white-space: nowrap; flex: none; }
+.det-note { font-size: 12px; line-height: 18px; padding: 0 8px; border-radius: 999px; border: 1px solid #ffffff2e; color: #f1f1f5b8; white-space: nowrap;
+            flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.det-note:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 .det-note[title] { cursor: help; }
 .det-gap { flex: 1 1 auto; }
-.det-said { font-size: 12px; color: #34d399; white-space: nowrap; opacity: 0; transform: translateX(6px);
+.det-said { font-size: 12px; color: #34d399; white-space: nowrap; flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; opacity: 0; transform: translateX(6px);
             transition: opacity .14s, transform .22s cubic-bezier(.22, 1, .36, 1); }
 .det-said.on { opacity: 1; transform: none; }
 .det-icon { position: relative; width: 32px; height: 32px; border-radius: 6px; color: #f1f1f5cc; flex: none; display: grid; place-items: center;
@@ -320,11 +325,17 @@ body.full .gal-sheet { height: 100vh; }
 .det-copy.done .det-b { opacity: 1; }
 .det-copy.done .draw { stroke-dashoffset: 0; }
 .det-body { min-height: 0; flex: 1 1 auto; display: flex; flex-direction: column; }
-.det-text { margin: 0; padding: 0 16px 16px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+.det-text, .det-list { margin: 0; padding: 0 16px 16px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
             font: 13px/20px ui-monospace, "Cascadia Mono", Consolas, monospace; color: #ececf2;
             scrollbar-width: thin; scrollbar-color: #ffffff40 transparent; }
-.det-text.more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent); }
-.det-text:focus-visible { outline: 2px solid #ffffff99; outline-offset: -2px; }
+.det-text.more, .det-list.more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent); }
+.det-text:focus-visible, .det-list:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.det-fields { display: grid; grid-template-columns: fit-content(96px) minmax(0, 1fr); column-gap: 16px; row-gap: 4px; align-content: start; white-space: normal; }
+.det-row { display: contents; }
+.det-text[hidden], .det-list[hidden] { display: none; }
+.det-fields dt { font: 400 12px/18px system-ui, -apple-system, "Segoe UI", sans-serif; padding-bottom: 2px; color: #f1f1f59e; }
+.det-fields dd { margin: 0; min-width: 0; overflow-wrap: break-word; font-variant-numeric: tabular-nums; }
+.det-aside { color: #f1f1f58a; }
 .det-cut { margin: 0; padding: 0 16px 12px; font-size: 12px; color: #f7c86b; flex: none; }
 .det-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .det-panel button:focus-visible, .det-open:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }

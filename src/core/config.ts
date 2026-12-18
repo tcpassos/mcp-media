@@ -44,12 +44,22 @@ export interface PlayerConfig {
 export interface Detail {
   /** The name of the text, on its button and tab: "Caption", "Prompt". */
   readonly title?: Words;
+  /** The text, shown as it is. Empty when the section is a list of `fields`. */
   readonly text: string;
+  /** In place of `text`: short named values ("Seed: 42"), shown as a list. */
+  readonly fields?: readonly DetailField[];
   /** How long the text was before it was cut, when it was cut (by the server or the page). */
   readonly length?: number;
   /** A short mark beside the title, such as where the text comes from, and what it means, on hover. */
   readonly note?: Words;
   readonly noteTitle?: Words;
+}
+
+/** One named value of a detail: its name in the user's language, the value, and a quieter second value. */
+export interface DetailField {
+  readonly label: Words;
+  readonly value: string;
+  readonly aside?: string;
 }
 
 /**
@@ -149,10 +159,19 @@ export interface PlayerConfigMessage {
 /** A text of a picture or a video as a server writes it. */
 export interface DetailMessage {
   title?: WordsMessage;
-  text: string;
+  /** The text; or, in its place, `fields`. */
+  text?: string;
+  fields?: DetailFieldMessage[];
   length?: number;
   note?: WordsMessage;
   note_title?: WordsMessage;
+}
+
+/** One named value of a detail as a server writes it. */
+export interface DetailFieldMessage {
+  label: WordsMessage;
+  value: string;
+  aside?: string;
 }
 
 /** A text, or the same text by language tag. */
@@ -216,6 +235,9 @@ export const DETAILS_MAX = 3;
 export const DETAIL_TEXT_MAX = 16_000;
 const DETAIL_TITLE_LENGTH = 40;
 const DETAIL_NOTE_TITLE_LENGTH = 200;
+export const DETAIL_FIELDS_MAX = 40;
+const DETAIL_FIELD_VALUE_LENGTH = 300;
+const DETAIL_FIELD_ASIDE_LENGTH = 40;
 const THUMB = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 
 export class ConfigError extends Error {}
@@ -318,13 +340,20 @@ export function parseDetails(value: unknown): Detail[] | undefined {
   const details: Detail[] = [];
   for (const entry of value) {
     if (details.length >= DETAILS_MAX) break;
-    if (!isObject(entry) || typeof entry["text"] !== "string") continue;
-    const full = entry["text"].replace(/\r\n?/g, "\n").trim();
-    if (!full) continue;
-    const detail: { -readonly [K in keyof Detail]: Detail[K] } = { text: full.slice(0, DETAIL_TEXT_MAX) };
-    const given = entry["length"];
-    const length = Math.max(full.length, typeof given === "number" && Number.isFinite(given) ? Math.floor(given) : 0);
-    if (length > detail.text.length) detail.length = length;
+    if (!isObject(entry)) continue;
+    let detail: { -readonly [K in keyof Detail]: Detail[K] };
+    if (typeof entry["text"] === "string") {
+      const full = entry["text"].replace(/\r\n?/g, "\n").trim();
+      if (!full) continue;
+      detail = { text: full.slice(0, DETAIL_TEXT_MAX) };
+      const given = entry["length"];
+      const length = Math.max(full.length, typeof given === "number" && Number.isFinite(given) ? Math.floor(given) : 0);
+      if (length > detail.text.length) detail.length = length;
+    } else {
+      const fields = parseFields(entry["fields"]);
+      if (!fields) continue;
+      detail = { text: "", fields };
+    }
     const title = softWords(entry["title"], DETAIL_TITLE_LENGTH);
     if (title) detail.title = title;
     const note = softWords(entry["note"], DETAIL_TITLE_LENGTH);
@@ -334,6 +363,22 @@ export function parseDetails(value: unknown): Detail[] | undefined {
     details.push(detail);
   }
   return details.length ? details : undefined;
+}
+
+/** The named values of a detail: those with a name and a value, the rest left out. */
+function parseFields(value: unknown): DetailField[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const fields: DetailField[] = [];
+  for (const entry of value) {
+    if (fields.length >= DETAIL_FIELDS_MAX) break;
+    if (!isObject(entry) || typeof entry["value"] !== "string") continue;
+    const label = softWords(entry["label"], DETAIL_TITLE_LENGTH);
+    const shown = entry["value"].replace(/\s+/g, " ").trim().slice(0, DETAIL_FIELD_VALUE_LENGTH);
+    if (!label || !shown) continue;
+    const aside = typeof entry["aside"] === "string" ? entry["aside"].replace(/\s+/g, " ").trim().slice(0, DETAIL_FIELD_ASIDE_LENGTH) : "";
+    fields.push(aside ? { label, value: shown, aside } : { label, value: shown });
+  }
+  return fields.length ? fields : undefined;
 }
 
 function parseVideo(value: Record<string, unknown>): PlayerConfig {

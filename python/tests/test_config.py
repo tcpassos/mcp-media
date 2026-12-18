@@ -159,3 +159,16 @@ def test_a_detail_can_name_itself_in_several_languages():
     assert entry == {"text": "a cat", "title": {"en": "Prompt", "pt-BR": "Prompt"}, "note": {"en": "from the source"}}
     with pytest.raises(ValueError, match="language tag"):
         mcp_media.detail("a cat", {"en": 3})
+
+
+def test_a_detail_can_be_a_list_of_named_values():
+    entry = mcp_media.detail_fields([({"en": "Seed", "pt-BR": "Semente"}, " 42 "), ("LoRA", "style  v2", " 0.8 "),
+                                     ("CFG", "4.5", None)], {"en": "Settings"}, note="from 2")
+    assert entry == {"fields": [{"label": {"en": "Seed", "pt-BR": "Semente"}, "value": "42"},
+                                {"label": "LoRA", "value": "style v2", "aside": "0.8"},
+                                {"label": "CFG", "value": "4.5"}],
+                     "title": {"en": "Settings"}, "note": "from 2"}
+    assert mcp_media.gallery_image("https://x.example/1.png", details=[entry])["details"] == [entry]
+    for bad in ([], [("a",)], [("a", 3)], [("", "x")], [("a", " ")], [("a", "b")] * (mcp_media.DETAIL_FIELDS_MAX + 1)):
+        with pytest.raises(ValueError):
+            mcp_media.detail_fields(bad)
