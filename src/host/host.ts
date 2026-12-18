@@ -9,7 +9,7 @@ export interface Size {
 
 /** A tool result, as far as the player reads it. */
 export interface ToolResult {
-  readonly content?: readonly { readonly type: string; readonly text?: string }[];
+  readonly content?: readonly { readonly type: string; readonly text?: string; readonly data?: string; readonly mimeType?: string }[];
   readonly structuredContent?: Readonly<Record<string, unknown>>;
   readonly isError?: boolean;
   readonly _meta?: Readonly<Record<string, unknown>>;
@@ -65,6 +65,12 @@ export interface Host {
    * (`resources/read`): how pictures with no URL reach the page. Fails after `timeoutMs`.
    */
   readResource?(uri: string, timeoutMs: number): Promise<ResourceContents>;
+  /**
+   * Calls a tool of the server that opened the page, through the host (`tools/call`):
+   * the other way pictures with no URL reach the page, where the host reads no
+   * resources but those of the page itself. Fails after `timeoutMs`.
+   */
+  callTool?(name: string, args: Readonly<Record<string, unknown>>, timeoutMs: number): Promise<ToolResult>;
   /** Asks for another display mode. Answers with the mode the host set. */
   requestDisplayMode(mode: DisplayMode): Promise<DisplayMode>;
   /** Tells the host how large the page's content is, so it can size the frame. */

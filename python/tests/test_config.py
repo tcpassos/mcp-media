@@ -97,8 +97,31 @@ def test_a_gallery_of_pictures_by_bytes():
         {"kind": "image", "resource": "my-server://image/1", "thumb": thumb, "label": "Seed 1", "filename": "a.png"}]}
 
 
+def test_a_picture_by_a_tool_beside_or_instead_of_a_resource():
+    image = mcp_media.gallery_image(resource="s://image/1", tool="picture_bytes", tool_arguments={"id": "1"})
+    assert image == {"kind": "image", "resource": "s://image/1", "tool": {"name": "picture_bytes", "arguments": {"id": "1"}}}
+    assert mcp_media.gallery_image(tool="picture_bytes")["tool"] == {"name": "picture_bytes", "arguments": {}}
+    for name in ("", "a b", "x" * 129, "<b>"):
+        with pytest.raises(ValueError, match="tool name"):
+            mcp_media.gallery_image(tool=name)
+    with pytest.raises(ValueError, match="longer than"):
+        mcp_media.gallery_image(tool="t", tool_arguments={"id": "x" * 5000})
+    with pytest.raises(ValueError, match="JSON"):
+        mcp_media.gallery_image(tool="t", tool_arguments={"id": object()})
+    with pytest.raises(ValueError, match="go with tool"):
+        mcp_media.gallery_image(resource="s://i/1", tool_arguments={"id": "1"})
+
+
+def test_an_image_block_for_a_picture_tool():
+    assert mcp_media.image_block(b"\x89PNG", "image/png") == {"type": "image", "data": "iVBORw==", "mimeType": "image/png"}
+    with pytest.raises(ValueError, match="one of"):
+        mcp_media.image_block(b"<svg/>", "image/svg+xml")
+    with pytest.raises(ValueError, match="more than"):
+        mcp_media.image_block(b"x" * (mcp_media.TOOL_IMAGE_MOST // 4 * 3 + 3), "image/png")
+
+
 def test_a_picture_needs_src_or_resource_and_a_good_thumb():
-    with pytest.raises(ValueError, match="src or resource"):
+    with pytest.raises(ValueError, match="src, resource or tool"):
         mcp_media.gallery_image(label="x")
     with pytest.raises(ValueError, match="URI"):
         mcp_media.gallery_image(resource="no scheme")

@@ -38,6 +38,8 @@ interface Item extends CompareImage {
   readonly index: number;
   /** Only the thumbnail came: the picture itself could not be read. */
   reduced: boolean;
+  /** Why the picture itself did not come, when it did not. */
+  reason?: string;
   /** null until the browser says; false when the picture did not load. */
   loaded: boolean | null;
   natural: number;
@@ -189,8 +191,9 @@ export class Compare implements View<CompareConfig> {
       item.loaded = false;
       this.draw();
     });
-    void showImage(img, image, this.context.images, () => this.items[index] === item).then((came) => {
+    void showImage(img, image, this.context.images, () => this.items[index] === item).then(({ came, reason }) => {
       if (this.items[index] !== item) return;
+      if (reason !== undefined) item.reason = reason;
       if (came === "none" && item.loaded !== false) {
         item.loaded = false;
         this.draw();
@@ -409,8 +412,12 @@ export class Compare implements View<CompareConfig> {
     this.info.replaceChildren();
     const names = h("div", { class: "cmp-names" }, h("strong", { class: "cmp-title" }, config.title ?? t("common.compare")));
     if (config.subtitle) names.append(h("span", { class: "cmp-subtitle" }, config.subtitle));
-    const reduced = this.shown.some((index) => this.items[index]?.reduced);
-    this.info.append(names, h("span", { class: "cmp-note", role: "status" }, reduced ? this.t("compare.reduced") : ""));
+    const reduced = this.shown.flatMap((index) => (this.items[index]?.reduced ? [this.items[index]!] : []));
+    const note = h("span", { class: "cmp-note", role: "status" }, reduced.length ? this.t("compare.reduced") : "");
+    // Why, on hover: the next time a chat program refuses a picture, it shows.
+    const reason = reduced.find((item) => item.reason)?.reason;
+    if (reason) note.title = reason;
+    this.info.append(names, note);
     // Pictures that came as bytes have no address to download or open: the file is on the user's computer.
     const usable = this.items.filter((item): item is Item & { src: string } => item.loaded !== false && item.src !== undefined);
     const shown = this.shown.map((index) => this.items[index]!).filter((item) => !item.src);

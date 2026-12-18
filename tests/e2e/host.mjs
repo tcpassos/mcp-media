@@ -30,9 +30,15 @@ export function hostHtml(pageHtml, options) {
         if (window.mode === "inline") frame.style.height = msg.params.height + "px";
       } else if (msg.method === "resources/read") {
         if (options.ignoreReads) return;
+        // As the Code tab of the Claude app does: no resource but the page's own.
+        if (options.refuseReads) return send({ id: msg.id, error: { code: -32603, message: "Resource unavailable: read_failed" } });
         const found = (options.resources || {})[msg.params.uri];
         if (found) answer({ contents: [{ uri: msg.params.uri, ...found }] });
         else send({ id: msg.id, error: { code: -32002, message: "no such resource" } });
+      } else if (msg.method === "tools/call" && options.pictureTool && msg.params.name === options.pictureTool) {
+        const found = (options.resources || {})[msg.params.arguments.uri];
+        answer(found ? { content: [{ type: "image", data: found.blob, mimeType: found.mimeType }] }
+                     : { isError: true, content: [{ type: "text", text: "no such picture" }] });
       } else if (msg.id !== undefined) {
         answer({});
       }

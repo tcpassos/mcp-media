@@ -117,6 +117,12 @@ export class McpAppHost implements Host {
     return contents;
   }
 
+  async callTool(name: string, args: Readonly<Record<string, unknown>>, timeoutMs: number): Promise<ToolResult> {
+    const answer = await this.rpc.request("tools/call", { name, arguments: args }, timeoutMs);
+    if (!isObject(answer)) throw new Error("the tool answered nothing");
+    return answer as ToolResult;
+  }
+
   async requestDisplayMode(mode: DisplayMode): Promise<DisplayMode> {
     const answer = (await this.rpc.request("ui/request-display-mode", { mode })) as { mode?: unknown };
     return asMode(answer?.mode) ?? "inline";

@@ -467,6 +467,27 @@ await scenario("a grid of five opens one, steps through them, and compares two",
   await app.locator("#gallery .gal-sheet").waitFor();
 });
 
+const byTool = (name, extra = {}) => byBytes(name, { tool: { name: "picture_bytes", arguments: { uri: `test://image/${name}` } }, ...extra });
+await scenario("where the chat reads no resources, the pictures come by their tool", {
+  sandbox: true, csp: APP_CSP, capabilities: { serverResources: {} }, resources, refuseReads: true, pictureTool: "picture_bytes", width: 760,
+  toolResult: result(gallery([byTool("large", { label: "Upscale" }), byTool("wide"), byTool("missing")])),
+}, async ({ page, app }) => {
+  const tiles = app.locator("#gallery .gal-tile");
+  await tiles.first().waitFor();
+  await tiles.nth(0).click();
+  await fullRead(app, largeWidth);
+  assert.equal(await app.locator("#gallery .gal-viewer .cmp-note").textContent(), "", "no reduced copy");
+  await app.locator("#gallery .gal-viewer .cmp-screen").press("ArrowRight");
+  await app.locator("#gallery .gal-viewer .cmp-screen").press("ArrowRight");
+  const note = app.locator("#gallery .gal-viewer .cmp-note").filter({ hasText: "reduced copy" });
+  await note.waitFor({ timeout: 9000 });
+  assert.equal(await note.getAttribute("title"), "no such picture", "the reason shows on hover");
+  const asked = await page.evaluate(() => window.calls.filter((c) => c.method === "resources/read" || c.method === "tools/call")
+    .map((c) => (c.method === "tools/call" ? `call ${c.params.arguments.uri}` : `read ${c.params.uri}`)));
+  assert.deepEqual(asked.slice(0, 2), ["read test://image/large", "call test://image/large"]);
+  assert.ok(asked.slice(2).every((step) => step.startsWith("call ")), "after a refusal, straight to the tool");
+});
+
 await scenario("a read that never comes leaves the thumbnail, and says so", {
   csp: APP_CSP, ignoreReads: true, context: { locale: "pt-BR" },
   toolResult: result(gallery([byBytes("large")])),

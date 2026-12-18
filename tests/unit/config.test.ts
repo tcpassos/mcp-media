@@ -117,10 +117,21 @@ describe("parseConfig, pictures as bytes and a gallery", () => {
   });
 
   it("needs src or resource, and a resource that is a URI", () => {
-    expect(() => gallery([{ label: "x" }])).toThrow(/resource is needed/);
+    expect(() => gallery([{ label: "x" }])).toThrow(/tool is needed/);
     expect(() => gallery([{ resource: "no scheme" }])).toThrow(/URI/);
     expect(() => gallery([{ resource: 3 }])).toThrow(/URI/);
     expect(() => gallery([])).toThrow(/at least one/);
+  });
+
+  it("takes a picture by a tool, beside a resource or alone, and never with a src", () => {
+    const tool = { name: "media_image", arguments: { generation_id: "g1" } };
+    expect(gallery([bytes(1, { tool })]).items[0]!.tool).toEqual(tool);
+    expect(gallery([{ tool: { name: "media_image" } }]).items[0]).toEqual({ kind: "image", tool: { name: "media_image", arguments: {} } });
+    expect(gallery([{ src: "https://pod.example/a.png", tool }]).items[0]!.tool).toBeUndefined();
+    expect(() => gallery([{ tool: { name: "a b" } }])).toThrow(/tool name/);
+    expect(() => gallery([{ tool: "media_image" }])).toThrow(/must be an object/);
+    expect(() => gallery([{ tool: { name: "t", arguments: [1] } }])).toThrow(/arguments must be an object/);
+    expect(() => gallery([{ tool: { name: "t", arguments: { x: "y".repeat(5000) } } }])).toThrow(/longer than/);
   });
 
   it.each([

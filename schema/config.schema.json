@@ -209,6 +209,24 @@
                 "pattern": "^[a-zA-Z][a-zA-Z0-9+.-]*:",
                 "description": "The picture as a resource of the server, which the page reads through the chat program (resources/read): it must answer with a blob and an image mimeType (PNG, JPEG, WebP, GIF or AVIF), at most about 16 MB. For a server with no address the user's browser can reach."
               },
+              "tool": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+                  },
+                  "arguments": {
+                    "type": "object",
+                    "description": "At most 4096 characters as JSON."
+                  }
+                },
+                "description": "A tool of the server, visible to the app (_meta.ui.visibility with \"app\"), that answers with the picture as an image content block (PNG, JPEG, WebP, GIF or AVIF). The page calls it through the chat program (tools/call) when resource cannot be read, or when there is no resource: some chat programs read no resources but the page's own. It must only read. Keep the answer under 4 MiB of JSON: some chat programs refuse more."
+              },
               "thumb": {
                 "type": "string",
                 "maxLength": 90000,
@@ -333,6 +351,11 @@
               {
                 "required": [
                   "resource"
+                ]
+              },
+              {
+                "required": [
+                  "tool"
                 ]
               }
             ]
@@ -405,6 +428,24 @@
                 "pattern": "^[a-zA-Z][a-zA-Z0-9+.-]*:",
                 "description": "The picture as a resource of the server, which the page reads through the chat program (resources/read): it must answer with a blob and an image mimeType (PNG, JPEG, WebP, GIF or AVIF), at most about 16 MB. For a server with no address the user's browser can reach."
               },
+              "tool": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+                  },
+                  "arguments": {
+                    "type": "object",
+                    "description": "At most 4096 characters as JSON."
+                  }
+                },
+                "description": "A tool of the server, visible to the app (_meta.ui.visibility with \"app\"), that answers with the picture as an image content block (PNG, JPEG, WebP, GIF or AVIF). The page calls it through the chat program (tools/call) when resource cannot be read, or when there is no resource: some chat programs read no resources but the page's own. It must only read. Keep the answer under 4 MiB of JSON: some chat programs refuse more."
+              },
               "thumb": {
                 "type": "string",
                 "maxLength": 90000,
@@ -529,6 +570,11 @@
               {
                 "required": [
                   "resource"
+                ]
+              },
+              {
+                "required": [
+                  "tool"
                 ]
               }
             ]
