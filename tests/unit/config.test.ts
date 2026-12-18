@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ConfigError, DETAIL_TEXT_MAX, wordsIn, fileName, findConfig, parseConfig as parseAny, type CompareConfig, type PlayerConfig } from "../../src/core/config.js";
+import { ConfigError, DETAIL_FIELDS_MAX, DETAIL_TEXT_MAX, wordsIn, fileName, findConfig, parseConfig as parseAny, type CompareConfig, type PlayerConfig } from "../../src/core/config.js";
 
 const base = { version: 1, src: "https://pod.example/media/a%20b.mp4?sig=x" };
 const parseConfig = (value: unknown) => parseAny(value) as PlayerConfig;
@@ -195,5 +195,20 @@ describe("details", () => {
     expect(wordsIn(detail!.title!, "de")).toBe("Prompt");
     expect(wordsIn({ fr: "Invite" }, "de")).toBe("Invite");
     expect(wordsIn(undefined, "en")).toBeUndefined();
+  });
+
+  it("keeps a list of named values in place of a text, leaving out the ones it would not show", () => {
+    const fields = [
+      { label: { en: "Seed", "pt-BR": "Semente" }, value: " 42 " },
+      { label: "LoRA", value: "style  v2", aside: " 0.8 " },
+      { label: "", value: "x" }, { label: "Empty", value: "  " }, { label: "Number", value: 3 }, "x",
+    ];
+    const config = parseMedia(image([{ title: "Settings", fields }, { fields: [] }, { fields: "x" }]));
+    expect(config.kind === "gallery" && config.items[0]!.details).toEqual([
+      { title: "Settings", text: "", fields: [{ label: { en: "Seed", "pt-BR": "Semente" }, value: "42" }, { label: "LoRA", value: "style v2", aside: "0.8" }] },
+    ]);
+    const many = Array.from({ length: DETAIL_FIELDS_MAX + 5 }, (_, n) => ({ label: "n", value: String(n) }));
+    const cut = parseMedia(image([{ fields: many }]));
+    expect(cut.kind === "gallery" && cut.items[0]!.details![0]!.fields!.length).toBe(DETAIL_FIELDS_MAX);
   });
 });

@@ -35,6 +35,10 @@ def _positive(value: float | int | None, field: str, most: float) -> float | int
 #: Most texts of one picture or video, and the longest text the page shows.
 DETAILS_MAX = 3
 DETAIL_TEXT_MAX = 16_000
+#: Most named values of one detail, and the longest value and second value the page shows.
+DETAIL_FIELDS_MAX = 40
+DETAIL_FIELD_VALUE_MAX = 300
+DETAIL_FIELD_ASIDE_MAX = 40
 
 
 #: A short text, or the same text by language tag: {"en": "Prompt", "pt-BR": "Prompt"}.
@@ -72,6 +76,48 @@ def detail(text: str, title: Words | None = None, *, note: Words | None = None,
     return entry
 
 
+def detail_fields(fields: list[tuple[Words, str] | tuple[Words, str, str | None]],
+                  title: Words | None = None, *, note: Words | None = None,
+                  note_title: Words | None = None) -> dict[str, Any]:
+    """A detail made of named values in place of a text: the settings a picture was made
+    with ("Seed", "42"), shown as a list of name and value, one to a line. Each field is
+    (label, value) or (label, value, aside): `label` is a short name, one text or the same
+    text by language tag as `title`; `value` is a short text; `aside` a quieter second
+    value beside it (a weight, a unit). The copy button writes them one to a line, in the
+    user's language. `title`, `note` and `note_title` are as in `detail`.
+
+    At most `DETAIL_FIELDS_MAX` fields; a longer value is cut.
+    """
+    if not isinstance(fields, (list, tuple)) or not fields:
+        raise ValueError("fields must be a list of (label, value)")
+    if len(fields) > DETAIL_FIELDS_MAX:
+        raise ValueError(f"give at most {DETAIL_FIELDS_MAX} fields")
+    rows: list[dict[str, Any]] = []
+    for index, field in enumerate(fields):
+        if not isinstance(field, (list, tuple)) or len(field) not in (2, 3):
+            raise ValueError(f"fields[{index}] must be (label, value) or (label, value, aside)")
+        label, value = field[0], field[1]
+        aside = field[2] if len(field) == 3 else None
+        if not isinstance(value, str) or (aside is not None and not isinstance(aside, str)):
+            raise ValueError(f"fields[{index}]: value and aside must be text")
+        words = _words(label, f"fields[{index}] label", 40)
+        shown = " ".join(value.split())[:DETAIL_FIELD_VALUE_MAX]
+        if not words or not shown:
+            raise ValueError(f"fields[{index}] needs a label and a value")
+        row: dict[str, Any] = {"label": words, "value": shown}
+        if aside and aside.strip():
+            row["aside"] = " ".join(aside.split())[:DETAIL_FIELD_ASIDE_MAX]
+        rows.append(row)
+    entry: dict[str, Any] = {"fields": rows}
+    for key, value, most in (("title", title, 40), ("note", note, 40), ("note_title", note_title, 200)):
+        if value is None:
+            continue
+        words = _words(value, key, most)
+        if words:
+            entry[key] = words
+    return entry
+
+
 def _words(value: Words, key: str, most: int) -> str | dict[str, str] | None:
     if isinstance(value, str):
         return value.strip()[:most] or None
@@ -94,8 +140,9 @@ def _details(details: list[dict[str, Any]] | None) -> list[dict[str, Any]] | Non
     if not isinstance(details, (list, tuple)) or len(details) > DETAILS_MAX:
         raise ValueError(f"give at most {DETAILS_MAX} details")
     for index, entry in enumerate(details):
-        if not isinstance(entry, dict) or not isinstance(entry.get("text"), str):
-            raise ValueError(f"details[{index}] must come from detail")
+        if not isinstance(entry, dict) or not (isinstance(entry.get("text"), str)
+                                               or isinstance(entry.get("fields"), list)):
+            raise ValueError(f"details[{index}] must come from detail or detail_fields")
     return [dict(entry) for entry in details]
 
 

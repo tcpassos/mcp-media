@@ -82,12 +82,9 @@
         "details": {
           "type": "array",
           "maxItems": 3,
-          "description": "Texts that go with it, shown only when the user asks: one button, and a panel over the media with a tab for each text and a copy button. The page knows nothing of what they are. Entries it would not show are left out, not refused.",
+          "description": "Texts, or lists of named values, that go with it, shown only when the user asks: one button, and a panel over the media with a tab for each text and a copy button. The page knows nothing of what they are. Entries it would not show are left out, not refused.",
           "items": {
             "type": "object",
-            "required": [
-              "text"
-            ],
             "properties": {
               "title": {
                 "description": "The name of the text, on the button and its tab, in the user's language (\"Caption\", \"Prompt\"). Without it the page says \"Details\". One text, or the same text by language tag ({\"en\": ..., \"pt-BR\": ...}): the page shows the one of its own language, else English, else the first.",
@@ -109,7 +106,7 @@
               "text": {
                 "type": "string",
                 "minLength": 1,
-                "description": "Shown as plain text, never as HTML. Past 16000 characters the page cuts it and says so."
+                "description": "Shown as plain text, never as HTML. Past 16000 characters the page cuts it and says so. Give `text` or `fields`."
               },
               "length": {
                 "type": "integer",
@@ -149,8 +146,61 @@
                     }
                   }
                 ]
+              },
+              "fields": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 40,
+                "description": "In place of `text`: short named values (the settings a picture was made with), shown as a list of name and value, one to a line. The copy button writes them as `name: value aside` lines in the user's language. Entries without a label or a value are left out.",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "label",
+                    "value"
+                  ],
+                  "properties": {
+                    "label": {
+                      "description": "The value's name, in the user's language: one text, or the same text by language tag, as `title`.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 40
+                        },
+                        {
+                          "type": "object",
+                          "maxProperties": 16,
+                          "additionalProperties": {
+                            "type": "string",
+                            "maxLength": 40
+                          }
+                        }
+                      ]
+                    },
+                    "value": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Shown as plain text. Past 300 characters the page cuts it."
+                    },
+                    "aside": {
+                      "type": "string",
+                      "description": "A quieter second value shown beside it (a weight, a unit). Past 40 characters the page cuts it."
+                    }
+                  }
+                }
               }
-            }
+            },
+            "anyOf": [
+              {
+                "required": [
+                  "text"
+                ]
+              },
+              {
+                "required": [
+                  "fields"
+                ]
+              }
+            ]
           }
         }
       },
@@ -250,12 +300,9 @@
               "details": {
                 "type": "array",
                 "maxItems": 3,
-                "description": "Texts that go with it, shown only when the user asks: one button, and a panel over the media with a tab for each text and a copy button. The page knows nothing of what they are. Entries it would not show are left out, not refused.",
+                "description": "Texts, or lists of named values, that go with it, shown only when the user asks: one button, and a panel over the media with a tab for each text and a copy button. The page knows nothing of what they are. Entries it would not show are left out, not refused.",
                 "items": {
                   "type": "object",
-                  "required": [
-                    "text"
-                  ],
                   "properties": {
                     "title": {
                       "description": "The name of the text, on the button and its tab, in the user's language (\"Caption\", \"Prompt\"). Without it the page says \"Details\". One text, or the same text by language tag ({\"en\": ..., \"pt-BR\": ...}): the page shows the one of its own language, else English, else the first.",
@@ -277,7 +324,7 @@
                     "text": {
                       "type": "string",
                       "minLength": 1,
-                      "description": "Shown as plain text, never as HTML. Past 16000 characters the page cuts it and says so."
+                      "description": "Shown as plain text, never as HTML. Past 16000 characters the page cuts it and says so. Give `text` or `fields`."
                     },
                     "length": {
                       "type": "integer",
@@ -317,8 +364,61 @@
                           }
                         }
                       ]
+                    },
+                    "fields": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 40,
+                      "description": "In place of `text`: short named values (the settings a picture was made with), shown as a list of name and value, one to a line. The copy button writes them as `name: value aside` lines in the user's language. Entries without a label or a value are left out.",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "label",
+                          "value"
+                        ],
+                        "properties": {
+                          "label": {
+                            "description": "The value's name, in the user's language: one text, or the same text by language tag, as `title`.",
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 40
+                              },
+                              {
+                                "type": "object",
+                                "maxProperties": 16,
+                                "additionalProperties": {
+                                  "type": "string",
+                                  "maxLength": 40
+                                }
+                              }
+                            ]
+                          },
+                          "value": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "Shown as plain text. Past 300 characters the page cuts it."
+                          },
+                          "aside": {
+                            "type": "string",
+                            "description": "A quieter second value shown beside it (a weight, a unit). Past 40 characters the page cuts it."
+                          }
+                        }
+                      }
                     }
-                  }
+                  },
+                  "anyOf": [
+                    {
+                      "required": [
+                        "text"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "fields"
+                      ]
+                    }
+                  ]
                 }
               }
             },
@@ -462,12 +562,9 @@
               "details": {
                 "type": "array",
                 "maxItems": 3,
-                "description": "Texts that go with it, shown only when the user asks: one button, and a panel over the media with a tab for each text and a copy button. The page knows nothing of what they are. Entries it would not show are left out, not refused.",
+                "description": "Texts, or lists of named values, that go with it, shown only when the user asks: one button, and a panel over the media with a tab for each text and a copy button. The page knows nothing of what they are. Entries it would not show are left out, not refused.",
                 "items": {
                   "type": "object",
-                  "required": [
-                    "text"
-                  ],
                   "properties": {
                     "title": {
                       "description": "The name of the text, on the button and its tab, in the user's language (\"Caption\", \"Prompt\"). Without it the page says \"Details\". One text, or the same text by language tag ({\"en\": ..., \"pt-BR\": ...}): the page shows the one of its own language, else English, else the first.",
@@ -489,7 +586,7 @@
                     "text": {
                       "type": "string",
                       "minLength": 1,
-                      "description": "Shown as plain text, never as HTML. Past 16000 characters the page cuts it and says so."
+                      "description": "Shown as plain text, never as HTML. Past 16000 characters the page cuts it and says so. Give `text` or `fields`."
                     },
                     "length": {
                       "type": "integer",
@@ -529,8 +626,61 @@
                           }
                         }
                       ]
+                    },
+                    "fields": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 40,
+                      "description": "In place of `text`: short named values (the settings a picture was made with), shown as a list of name and value, one to a line. The copy button writes them as `name: value aside` lines in the user's language. Entries without a label or a value are left out.",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "label",
+                          "value"
+                        ],
+                        "properties": {
+                          "label": {
+                            "description": "The value's name, in the user's language: one text, or the same text by language tag, as `title`.",
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 40
+                              },
+                              {
+                                "type": "object",
+                                "maxProperties": 16,
+                                "additionalProperties": {
+                                  "type": "string",
+                                  "maxLength": 40
+                                }
+                              }
+                            ]
+                          },
+                          "value": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "Shown as plain text. Past 300 characters the page cuts it."
+                          },
+                          "aside": {
+                            "type": "string",
+                            "description": "A quieter second value shown beside it (a weight, a unit). Past 40 characters the page cuts it."
+                          }
+                        }
+                      }
                     }
-                  }
+                  },
+                  "anyOf": [
+                    {
+                      "required": [
+                        "text"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "fields"
+                      ]
+                    }
+                  ]
                 }
               }
             },
