@@ -414,7 +414,7 @@ export class Compare implements View<CompareConfig> {
     if (config.subtitle) names.append(h("span", { class: "cmp-subtitle" }, config.subtitle));
     const reduced = this.shown.flatMap((index) => (this.items[index]?.reduced ? [this.items[index]!] : []));
     const note = h("span", { class: "cmp-note", role: "status" }, reduced.length ? this.t("compare.reduced") : "");
-    // Why, on hover: the next time a chat program refuses a picture, it shows.
+    // Why, on hover.
     const reason = reduced.find((item) => item.reason)?.reason;
     if (reason) note.title = reason;
     this.info.append(names, note);

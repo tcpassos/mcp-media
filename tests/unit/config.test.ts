@@ -117,29 +117,19 @@ describe("parseConfig, pictures as bytes and a gallery", () => {
   });
 
   it("needs src or resource, and a resource that is a URI", () => {
-    expect(() => gallery([{ label: "x" }])).toThrow(/full is needed/);
+    expect(() => gallery([{ label: "x" }])).toThrow(/thumb is needed/);
     expect(() => gallery([{ resource: "no scheme" }])).toThrow(/URI/);
     expect(() => gallery([{ resource: 3 }])).toThrow(/URI/);
     expect(() => gallery([])).toThrow(/at least one/);
   });
 
-  it("takes a picture by a tool, beside a resource or alone, and never with a src", () => {
-    const tool = { name: "media_image", arguments: { generation_id: "g1" } };
-    expect(gallery([bytes(1, { tool })]).items[0]!.tool).toEqual(tool);
-    expect(gallery([{ tool: { name: "media_image" } }]).items[0]).toEqual({ kind: "image", tool: { name: "media_image", arguments: {} } });
-    expect(gallery([{ src: "https://pod.example/a.png", tool }]).items[0]!.tool).toBeUndefined();
-    expect(() => gallery([{ tool: { name: "a b" } }])).toThrow(/tool name/);
-    expect(() => gallery([{ tool: "media_image" }])).toThrow(/must be an object/);
-    expect(() => gallery([{ tool: { name: "t", arguments: [1] } }])).toThrow(/arguments must be an object/);
-    expect(() => gallery([{ tool: { name: "t", arguments: { x: "y".repeat(5000) } } }])).toThrow(/longer than/);
-  });
-
-  it("takes a whole picture sent along, alone or beside the others, and drops a bad one", () => {
+  it("takes a whole picture sent along, alone or beside a resource, and drops a bad one", () => {
     const full = `data:image/webp;base64,${"A".repeat(200_000)}`;
     expect(gallery([bytes(1, { full })]).items[0]!.full).toBe(full);
     expect(gallery([{ full }]).items[0]).toEqual({ kind: "image", full });
     expect(gallery([bytes(1, { full: "https://x.test/a.png" })]).items[0]!.full).toBeUndefined();
-    expect(() => gallery([{ full: "javascript:alert(1)" }])).toThrow(/full is needed/);
+    expect(() => gallery([{ full: "javascript:alert(1)" }])).toThrow(/thumb is needed/);
+    expect(gallery([{ thumb }]).items[0]).toEqual({ kind: "image", thumb });
   });
 
   it.each([

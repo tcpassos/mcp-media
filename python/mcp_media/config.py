@@ -188,46 +188,7 @@ THUMB_MAX = 90_000
 #: The longest `full`, in characters (about 6 MB of picture).
 FULL_MAX = 8_400_000
 _THUMB_TYPES = {"image/png", "image/jpeg", "image/webp"}
-_TOOL_TYPES = _THUMB_TYPES | {"image/gif", "image/avif"}
 _THUMB = re.compile(r"^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$")
-
-
-#: A picture tool's name, and the longest its arguments may be as JSON.
-_TOOL_NAME = re.compile(r"^[A-Za-z0-9_.-]{1,128}$")
-TOOL_ARGUMENTS_LENGTH = 4096
-
-
-def _tool(name: str, arguments: dict[str, Any] | None) -> dict[str, Any]:
-    if not isinstance(name, str) or not _TOOL_NAME.fullmatch(name):
-        raise ValueError("tool must be a tool name: letters, digits, _ . -, at most 128")
-    arguments = {} if arguments is None else arguments
-    if not isinstance(arguments, dict):
-        raise ValueError("tool_arguments must be a dict")
-    try:
-        text = json.dumps(arguments, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
-    except (TypeError, ValueError):
-        raise ValueError("tool_arguments must be JSON") from None
-    if len(text.encode("utf-16-le")) // 2 > TOOL_ARGUMENTS_LENGTH:  # as the page counts
-        raise ValueError(f"tool_arguments are longer than {TOOL_ARGUMENTS_LENGTH} characters as JSON")
-    return {"name": name, "arguments": json.loads(text)}
-
-
-#: The most a picture tool's answer should be, in bytes of base64: some chat programs
-#: refuse a tool answer over 4 MiB of JSON, and the answer has a little more than the
-#: picture.
-TOOL_IMAGE_MOST = 4 * 2**20 - 64 * 1024
-
-
-def image_block(data: bytes, mime_type: str) -> dict[str, Any]:
-    """The `image` content block a picture tool answers with (see `compare_image`): PNG,
-    JPEG, WebP, GIF or AVIF. Raises ValueError past `TOOL_IMAGE_MOST` characters of
-    base64: send a smaller copy then."""
-    if mime_type not in _TOOL_TYPES:
-        raise ValueError(f"a picture is one of {', '.join(sorted(_TOOL_TYPES))}")
-    encoded = base64.b64encode(data).decode("ascii")
-    if len(encoded) > TOOL_IMAGE_MOST:
-        raise ValueError(f"the picture is {len(encoded)} characters of base64, more than {TOOL_IMAGE_MOST}")
-    return {"type": "image", "data": encoded, "mimeType": mime_type}
 
 
 def full_url(data: bytes, mime_type: str) -> str:
@@ -258,8 +219,6 @@ def compare_image(
     label: str | None = None,
     *,
     resource: str | None = None,
-    tool: str | None = None,
-    tool_arguments: dict[str, Any] | None = None,
     thumb: str | None = None,
     full: str | None = None,
     meta: str | None = None,
@@ -277,18 +236,11 @@ def compare_image(
     the picture's bytes (`blob`) and an image `mimeType`. `thumb` is a small copy, from
     `data_url`, shown at once and in a gallery's grid; with `resource`, give one.
 
-    `tool` names a tool of yours, visible to the app (`_meta.ui.visibility` with "app"),
-    that the page calls with `tool_arguments` (through the chat program, `tools/call`)
-    when it cannot read `resource`, or when there is none: some chat programs read no
-    resources but the page's own (the Code tab of the Claude app, for one). It answers
-    with the picture as an `image` content block; it must only read, and its answer
-    should stay under 4 MiB of JSON (send a smaller copy past that, from `image_block`).
-
-    `full` is the whole picture, sent along (from `full_url`): for a chat program that
-    lets the page neither read resources nor call tools (the Code tab of the Claude
-    app). It makes the tool result large and is kept with the conversation, so mind the
-    total: give it to as many pictures as a budget allows, the rest keep `resource` or
-    `tool`.
+    `full` is the whole picture, sent in the tool result (from `full_url`): shown at once
+    in any chat program, also one that lets the page neither read resources nor call
+    tools. It makes the result large and is kept with the conversation, so give it to
+    as many pictures as a total you choose allows (the others may go with `thumb` alone,
+    shown reduced); with `resource` too, the page may replace it with the file.
 
     `label` tells it from the others ("Original", "Seed 42"); the page also numbers every
     picture, so the user can answer "the 2" in the chat. `meta` is a short, quieter text
@@ -297,8 +249,8 @@ def compare_image(
     picture came as bytes. `details` are texts the user can open over the picture, each
     made with `detail` (in a comparison, those of every picture on screen).
     """
-    if src is None and resource is None and tool is None and full is None:
-        raise ValueError("give src, resource, tool or full")
+    if src is None and resource is None and full is None and thumb is None:
+        raise ValueError("give src, resource, full or thumb")
     image: dict[str, Any] = {"kind": "image"}
     if src is not None:
         image["src"] = _web_url(src, "src")
@@ -310,10 +262,6 @@ def compare_image(
         if not isinstance(full, str) or len(full) > FULL_MAX or not _THUMB.fullmatch(full):
             raise ValueError("full must be a data: URL of a PNG, JPEG or WebP: use full_url")
         image["full"] = full
-    if tool is not None:
-        image["tool"] = _tool(tool, tool_arguments)
-    elif tool_arguments is not None:
-        raise ValueError("tool_arguments go with tool")
     if thumb is not None:
         if not isinstance(thumb, str) or len(thumb) > THUMB_MAX or not _THUMB.fullmatch(thumb):
             raise ValueError("thumb must be a data: URL of a PNG, JPEG or WebP: use data_url")

@@ -70,19 +70,12 @@ export interface MediaImage {
   readonly src?: string;
   /** The picture as a resource of the server, read through the chat program (`resources/read`). */
   readonly resource?: string;
-  /**
-   * A tool of the server that answers with the picture (an `image` block), called through
-   * the chat program (`tools/call`) where `resource` cannot be read: some chat programs
-   * read no resources but the page's own. Never used when there is a `src`.
-   */
-  readonly tool?: ImageTool;
   /** A small copy, shown while the picture loads and when it cannot: a `data:` URL of a PNG, JPEG or WebP. */
   readonly thumb?: string;
   /**
-   * The whole picture, sent along: a `data:` URL of a PNG, JPEG or WebP. For a chat
-   * program that lets the page neither read resources nor call tools (the Code tab of
-   * the Claude app); shown at once. `resource` may still bring the file to replace it;
-   * `tool` is not called for a picture that has it.
+   * The whole picture, sent in the tool result: a `data:` URL of a PNG, JPEG or WebP.
+   * Shown at once, in any chat program; a `resource` given too may still replace it
+   * with the file.
    */
   readonly full?: string;
   /** What tells it from the others: "Original", "Seed 42". The page numbers each picture too. */
@@ -98,12 +91,6 @@ export interface MediaImage {
   readonly details?: readonly Detail[];
   /** The number on its label, when not its place in the list: set by the page, never read from a server. */
   readonly number?: number;
-}
-
-/** A tool the page calls for a picture's bytes: its name and its arguments. */
-export interface ImageTool {
-  readonly name: string;
-  readonly arguments: Readonly<Record<string, unknown>>;
 }
 
 /** One picture of a comparison. */
@@ -224,9 +211,6 @@ export const THUMB_MAX = 90_000;
 /** The longest `full`, in characters: about 6 MB of picture. */
 export const FULL_MAX = 8_400_000;
 const RESOURCE_LENGTH = 2048;
-/** A picture tool's name, and the longest its arguments may be as JSON. */
-const TOOL_NAME = /^[A-Za-z0-9_.-]{1,128}$/;
-export const TOOL_ARGUMENTS_LENGTH = 4096;
 /** Most texts of one picture or video, and the longest of each part. */
 export const DETAILS_MAX = 3;
 export const DETAIL_TEXT_MAX = 16_000;
@@ -426,16 +410,15 @@ function parseImage(item: unknown, index: number, what: string): MediaImage {
     }
     image.resource = resource;
   }
-  const tool = item["tool"];
-  if (tool !== undefined && tool !== null && !image.src) image.tool = parseImageTool(tool, `${field}tool`);
-  // A whole picture the page would not show is left out: the resource or tool still may bring it.
+  // A whole picture or a thumb the page would not show is left out.
   const full = item["full"];
   if (typeof full === "string" && full.length <= FULL_MAX && THUMB.test(full)) image.full = full;
-  if (!image.src && !image.resource && !image.tool && !image.full) {
-    throw new ConfigError(`${field}src, ${field}resource, ${field}tool or ${field}full is needed`);
-  }
   const thumb = item["thumb"];
   if (typeof thumb === "string" && thumb.length <= THUMB_MAX && THUMB.test(thumb)) image.thumb = thumb;
+  // A thumb alone is a picture shown reduced: one the server could not send whole.
+  if (!image.src && !image.resource && !image.full && !image.thumb) {
+    throw new ConfigError(`${field}src, ${field}resource, ${field}full or ${field}thumb is needed`);
+  }
   const label = text(item["label"], `${field}label`, LABEL_LENGTH);
   if (label) image.label = label;
   const meta = text(item["meta"], `${field}meta`, CHIP_LENGTH);
@@ -446,23 +429,6 @@ function parseImage(item: unknown, index: number, what: string): MediaImage {
   const details = parseDetails(item["details"]);
   if (details) image.details = details;
   return image;
-}
-
-/** A picture tool: a plain name and an object of arguments, small. Only handed to the chat program. */
-function parseImageTool(value: unknown, field: string): ImageTool {
-  if (!isObject(value)) throw new ConfigError(`${field} must be an object`);
-  const name = value["name"];
-  if (typeof name !== "string" || !TOOL_NAME.test(name)) throw new ConfigError(`${field}.name must be a tool name`);
-  const args = value["arguments"] ?? {};
-  if (!isObject(args) || Array.isArray(args)) throw new ConfigError(`${field}.arguments must be an object`);
-  let json: string;
-  try {
-    json = JSON.stringify(args);
-  } catch {
-    throw new ConfigError(`${field}.arguments must be JSON`);
-  }
-  if (json.length > TOOL_ARGUMENTS_LENGTH) throw new ConfigError(`${field}.arguments are longer than ${TOOL_ARGUMENTS_LENGTH} characters`);
-  return { name, arguments: JSON.parse(json) as Record<string, unknown> };
 }
 
 function parseGallery(value: Record<string, unknown>): GalleryConfig {

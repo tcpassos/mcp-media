@@ -79,28 +79,20 @@ of one of your server's resources) and a small `thumb`:
   (`resources/read`), one at a time, and shown as a `data:` URL, which an MCP App's own
   content policy allows (`blob:` it does not). Your resource answers with the bytes in
   `blob` and an image `mimeType`, at most about 16 MB.
-- Some chat programs read no resources but the page's own (the Code tab of the Claude
-  app refuses any other URI). Give the picture a `tool` too: a tool of yours, visible
-  to the app only (`_meta.ui.visibility: ["app"]`), that answers with the picture as an
-  `image` content block (`image_block` makes one). The page calls it (`tools/call`) when
-  the read fails, and after one refusal goes straight to the tool. Keep its answer under
-  4 MiB of JSON (`TOOL_IMAGE_MOST` characters of base64): the Claude app refuses more,
-  so send a smaller copy of a larger file. The tool must only read.
-- Where the page may neither read resources nor call tools (the Code tab of the Claude
-  app 19.39161, unless Anthropic has turned page tool calls on for the account), only
-  what comes in the tool result shows whole. Give pictures `full` too (`full_url`: a
-  `data:` URL, at most `FULL_MAX` characters, a WebP at the picture's own size is
-  usually a few hundred KB). It is shown at once and nothing is asked. It is kept with
-  the conversation, so give it to as many pictures as a total you choose allows; the
-  rest keep `resource` and `tool`.
-- When the picture does not come (the read and the tool fail, or nothing answers in
-  20 seconds), the thumbnail stays, with a line that says so, and the reason on hover:
-  an old conversation still shows its pictures small.
+- Or send the whole picture in the tool result, as `full` (`full_url`: a `data:` URL,
+  at most `FULL_MAX` characters; a WebP at the picture's own size is usually a few
+  hundred KB). It shows at once in any chat program, also one that lets the page
+  neither read resources nor call tools (the Code tab of the Claude app). It is kept
+  with the conversation, so give it to as many pictures as a total you choose allows;
+  the others may go with their `thumb` alone, shown reduced with a line that says so.
+  With a `resource` too, the page still reads the file and shows it in its place.
+- When the read fails or never comes (20 seconds), the thumbnail stays, with a line
+  that says so and the reason on hover: an old conversation still shows its pictures
+  small.
 - Such pictures cannot be downloaded or opened in a new tab from the page: the page
   shows the file name, and your tool's text should give the model the path.
 
-Tested in Claude Desktop (Windows): in a chat, a 16 MB picture is read and shown in
-under 0.2 s; in the Code tab, pictures come by their tool.
+Tested in Claude Desktop (Windows): a 16 MB picture is read and shown in under 0.2 s.
 Cursor (3.34) says it shows MCP Apps but does not open the page.
 
 ## Texts that go with a picture or a video
@@ -172,17 +164,10 @@ To show pictures from your own disk, with no URL:
 def image_bytes(image_id: str) -> bytes:  # check image_id: it comes from outside
     return Path(f"renders/{safe(image_id)}.png").read_bytes()
 
-# For a chat program that reads no resources but the page's: the page calls this instead.
-@mcp.tool(meta={"ui": {"visibility": ["app"]}}, structured_output=False)
-def image_for_page(image_id: str) -> CallToolResult:
-    data = Path(f"renders/{safe(image_id)}.png").read_bytes()  # under 3 MB; else a smaller copy
-    return CallToolResult(content=[ImageContent(**mcp_media.image_block(data, "image/png"))])
-
 @mcp.tool(meta={"ui": {"resourceUri": "ui://my-server/media"}}, structured_output=False)
 def show_images(ids: list[str]) -> CallToolResult:
     config = mcp_media.gallery_config(
-        [mcp_media.gallery_image(resource=f"my-server://image/{i}", tool="image_for_page", tool_arguments={"image_id": i},
-                                 thumb=mcp_media.data_url(small_webp(i), "image/webp"),
+        [mcp_media.gallery_image(resource=f"my-server://image/{i}", thumb=mcp_media.data_url(small_webp(i), "image/webp"),
                                  label=f"Seed {i}", filename=f"{i}.png") for i in ids],
         title="Renders")
     text, meta = mcp_media.tool_result(config, pictures={str(n): i for n, i in enumerate(ids, 1)},
@@ -271,8 +256,7 @@ Answer the tool with the config in `_meta["mcp-media"]`:
 | `items` | Required. 2 to 4 pictures, numbered in this order. A page given more shows the first four. |
 | `items[].src` | The picture, at an `http` or `https` URL. This, or `resource`. |
 | `items[].resource` | The picture as a resource of your server, read through the chat program (see [Pictures with no URL](#pictures-with-no-url)). |
-| `items[].full` | The whole picture, sent along, as a `data:` URL (PNG, JPEG or WebP, up to 8,400,000 characters), for a chat that lets the page neither read nor call (see [Pictures with no URL](#pictures-with-no-url)). |
-| `items[].tool` | `{name, arguments}`: a tool of your server, visible to the app, that answers with the picture, for where `resource` cannot be read (see [Pictures with no URL](#pictures-with-no-url)). Not used with `src`. |
+| `items[].full` | The whole picture, sent in the result, as a `data:` URL (PNG, JPEG or WebP, up to 8,400,000 characters). See [Pictures with no URL](#pictures-with-no-url). |
 | `items[].thumb` | A small copy as a `data:` URL (PNG, JPEG or WebP, under 64 KB), shown at once. |
 | `items[].label` | What tells it from the others. Up to 60 characters. |
 | `items[].meta` | A short, quieter text beside the label, such as the size. |
@@ -307,9 +291,9 @@ not step or jump.
 | | |
 |---|---|
 | Open WebUI | Announces MCP Apps (`io.modelcontextprotocol/ui`), shows the page in the conversation, opens links and downloads (a link to download opens in a new tab). No full window. To be tried with this page. |
-| Claude Desktop | Shows MCP Apps, also from a server over stdio. In a chat it reads resources for the page (`serverResources`): pictures as bytes work, a 16 MB one in under 0.2 s (tried on Windows, 15/12/2026). In the Code tab (19.39161) it says `serverResources` but reads only the page's own `ui://` resource; page tool calls (answers up to 4 MiB) are behind a feature Anthropic turns on per account, off on the one tried (18/12/2026): give pictures `full`, and a `tool` for when it is on. Blocks `blob:` URLs; offers no download. |
+| Claude Desktop | Shows MCP Apps, also from a server over stdio. In a chat it reads resources for the page (`serverResources`): pictures as bytes work, a 16 MB one in under 0.2 s (tried on Windows, 15/12/2026). In the Code tab (19.39161) it reads only the page's own `ui://` resource and, on the account tried, lets the page call no tools (18/12/2026): give pictures `full`. Blocks `blob:` URLs; offers no download. |
 | Cursor | Announces MCP Apps, but 3.34 does not open the page (it never reads it). Also blocks pictures from other sites in markdown. |
-| Others | The page speaks MCP Apps `2026-01-26` and uses only `ui/initialize`, `ui/open-link` and `ui/download-file` (where the host offers them), `resources/read` (for pictures given as `resource`), `tools/call` (for pictures given as `tool`), `ui/request-display-mode`, size notifications and the host context (theme, language, height). |
+| Others | The page speaks MCP Apps `2026-01-26` and uses only `ui/initialize`, `ui/open-link` and `ui/download-file` (where the host offers them), `resources/read` (for pictures given as `resource`), `ui/request-display-mode`, size notifications and the host context (theme, language, height). |
 
 A chat program that does not show MCP Apps still calls your tool; the user just sees
 no page. Tell your server's users the link there.
