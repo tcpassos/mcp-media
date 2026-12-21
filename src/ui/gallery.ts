@@ -1,7 +1,6 @@
 import type { GalleryConfig, MediaImage } from "../core/config.js";
 import type { DisplayMode } from "../host/host.js";
 import { Compare } from "./compare.js";
-import { icon } from "./icons.js";
 import type { Context, View } from "./page.js";
 import { INLINE_MAX_HEIGHT } from "./player.js";
 
@@ -9,8 +8,6 @@ import { INLINE_MAX_HEIGHT } from "./player.js";
 const ROW_HEIGHT = 150;
 const NARROW_ROW_HEIGHT = 104;
 const GAP = 4;
-/** Most pictures compared at once. */
-const PICK_MOST = 4;
 
 function h(tag: string, attributes: Record<string, string | undefined> = {}, ...children: (Node | string | null)[]): HTMLElement {
   const element = document.createElement(tag);
@@ -28,21 +25,17 @@ interface Tile {
 }
 
 /**
- * One picture shown large, or several as a grid: a click opens one large (with the
- * comparison's zoom, and the arrows to the next), and Compare opens two to four of them
- * side by side. The numbers are the ones the user answers with in the chat.
+ * One picture shown large, or several as a grid: a click opens one large, with the
+ * comparison's zoom and the arrows to the next. The numbers are the ones the user answers
+ * with in the chat. The gallery offers no comparison of its own: a server that wants
+ * pictures side by side sends a comparison.
  */
 export class Gallery implements View<GalleryConfig> {
   private config: GalleryConfig | undefined;
   private tiles: Tile[] = [];
-  /** The picture shown large, or the pictures compared; null on the grid. */
-  private open: "one" | "compare" | null = null;
+  /** Whether a picture is shown large; false on the grid. */
+  private open = false;
   private current = 0;
-  /** The pictures of the open comparison, to draw it again. */
-  private compared: readonly number[] = [];
-  /** Choosing pictures to compare, and those chosen, in order. */
-  private picking = false;
-  private picked: number[] = [];
 
   private readonly sheet = h("div", { class: "cmp gal-sheet" });
   private readonly grid = h("div", { class: "gal-grid" });
@@ -68,10 +61,8 @@ export class Gallery implements View<GalleryConfig> {
 
   render(config: GalleryConfig): void {
     this.config = config;
-    this.open = null;
+    this.open = false;
     this.current = 0;
-    this.picking = false;
-    this.picked = [];
     this.tiles = config.items.map((image, index) => this.tile(image, index));
     this.grid.replaceChildren(...this.tiles.map((tile) => tile.element));
     this.root.hidden = false;
@@ -88,9 +79,8 @@ export class Gallery implements View<GalleryConfig> {
     if (!this.config) return;
     this.drawInfo();
     this.tiles.forEach((tile, index) => tile.element.setAttribute("aria-label", this.name(tile.image, index)));
-    // The open picture or comparison carries texts the gallery gave it: give them again.
-    if (this.open === "one") this.showOne(this.current);
-    else if (this.open === "compare") this.compare(this.compared);
+    // The open picture carries texts the gallery gave it: give them again.
+    if (this.open) this.showOne(this.current);
     else this.viewer.relabel();
   }
 
@@ -109,7 +99,7 @@ export class Gallery implements View<GalleryConfig> {
   private tile(image: MediaImage, index: number): Tile {
     const img = h("img", { alt: "", draggable: "false", decoding: "async" }) as HTMLImageElement;
     const element = h("button", { type: "button", class: "gal-tile", "aria-label": this.name(image, index) },
-      img, h("span", { class: "cmp-n gal-n" }, String(index + 1)), h("span", { class: "gal-check" })) as HTMLButtonElement;
+      img, h("span", { class: "cmp-n gal-n" }, String(index + 1))) as HTMLButtonElement;
     if (image.label) element.title = image.label;
     const tile: Tile = { image, element, img, shape: image.width && image.height ? image.width / image.height : 0 };
     img.addEventListener("load", () => {
@@ -126,95 +116,32 @@ export class Gallery implements View<GalleryConfig> {
     else if (image.src) img.src = image.src;
     else if (image.full) img.src = image.full;
     else element.classList.add("empty");
-    element.addEventListener("click", () => this.press(index));
+    element.addEventListener("click", () => this.showOne(index));
     return tile;
-  }
-
-  private press(index: number): void {
-    if (!this.picking) {
-      this.showOne(index);
-      return;
-    }
-    const at = this.picked.indexOf(index);
-    if (at >= 0) this.picked.splice(at, 1);
-    else if (this.picked.length < PICK_MOST) this.picked.push(index);
-    else {
-      this.note(this.t("gallery.pick_most"));
-      return;
-    }
-    this.drawPicks();
-  }
-
-  private drawPicks(): void {
-    this.sheet.classList.toggle("picking", this.picking);
-    this.tiles.forEach((tile, index) => {
-      const at = this.picked.indexOf(index);
-      tile.element.classList.toggle("picked", at >= 0);
-      tile.element.setAttribute("aria-pressed", this.picking ? String(at >= 0) : "");
-      if (!this.picking) tile.element.removeAttribute("aria-pressed");
-    });
-    this.drawInfo();
   }
 
   private drawInfo(): void {
     const { t, config } = this;
     if (!config) return;
-    this.info.replaceChildren();
-    const names = h("div", { class: "cmp-names" }, h("strong", { class: "cmp-title" }, config.title ?? t("gallery.title")));
-    names.append(h("span", { class: "cmp-subtitle" }, this.picking ? t("gallery.pick_to_compare") : config.subtitle ?? this.context.text.tn("gallery.count", config.items.length)));
-    this.info.append(names, h("span", { class: "cmp-note", role: "status" }));
-    const button = (className: string, text: string, onClick: () => void, disabled = false): HTMLButtonElement => {
-      const element = h("button", { type: "button", class: className }) as HTMLButtonElement;
-      element.innerHTML = className.includes("with-icon") ? icon("side") : "";
-      element.append(h("span", { class: "cmp-text" }, text));
-      element.disabled = disabled;
-      element.addEventListener("click", onClick);
-      return h("div", { class: "cmp-act" }, element) as HTMLButtonElement;
-    };
-    if (config.items.length < 2) return;
-    if (this.picking) {
-      this.info.append(button("ghost", t("common.cancel"), () => this.stopPicking()));
-      const count = this.picked.length;
-      this.info.append(button("solid with-icon", count >= 2 ? t("gallery.compare_count", { n: count }) : t("common.compare"), () => this.compare(this.picked), count < 2));
-    } else {
-      this.info.append(button("solid with-icon", t("common.compare"), () => {
-        if (config.items.length === 2) this.compare([0, 1]);
-        else {
-          this.picking = true;
-          this.picked = [];
-          this.drawPicks();
-        }
-      }));
-    }
-  }
-
-  private stopPicking(): void {
-    this.picking = false;
-    this.picked = [];
-    this.drawPicks();
-  }
-
-  private note(text: string): void {
-    const note = this.info.querySelector(".cmp-note");
-    if (!note) return;
-    note.textContent = text;
-    setTimeout(() => {
-      if (note.textContent === text) note.textContent = "";
-    }, 4000);
+    this.info.replaceChildren(h("div", { class: "cmp-names" },
+      h("strong", { class: "cmp-title" }, config.title ?? t("gallery.title")),
+      h("span", { class: "cmp-subtitle" }, config.subtitle ?? this.context.text.tn("gallery.count", config.items.length))));
   }
 
   private toGrid(): void {
-    const leave = this.context.mode === "fullscreen" && this.open !== null;
-    this.open = null;
+    const back = this.open;
+    const leave = this.context.mode === "fullscreen" && back;
+    this.open = false;
     this.viewer.hide();
     this.sheet.hidden = false;
-    this.drawPicks();
+    this.drawInfo();
     if (leave) this.request("inline");
     this.layout();
-    this.tiles[this.current]?.element.focus({ preventScroll: true });
+    // Coming back from a picture, focus returns to its tile; a new grid takes no focus.
+    if (back) this.tiles[this.current]?.element.focus({ preventScroll: true });
   }
 
-  // ----- One picture, or a few compared, in the comparison's view ----------------
+  // ----- One picture, in the comparison's view ------------------------------------
 
   private offersFull(): boolean {
     return this.context.info?.availableDisplayModes.includes("fullscreen") ?? false;
@@ -232,7 +159,7 @@ export class Gallery implements View<GalleryConfig> {
     if (!config) return;
     const count = config.items.length;
     this.current = (index + count) % count;
-    this.open = "one";
+    this.open = true;
     this.sheet.hidden = true;
     const many = count > 1;
     this.viewer.show({
@@ -243,27 +170,6 @@ export class Gallery implements View<GalleryConfig> {
       ...(many ? { subtitle: this.t("gallery.position", { n: this.current + 1, total: count }) } : {}),
     }, {
       ...(many ? { back: { label: this.t("gallery.back_to_gallery"), go: () => this.toGrid() }, step: (delta) => this.showOne(this.current + delta) } : {}),
-      ...(this.offersFull() ? { full: () => this.request(this.context.mode === "fullscreen" ? "inline" : "fullscreen") } : {}),
-    });
-    this.viewer.setMode(this.context.mode);
-  }
-
-  private compare(indexes: readonly number[]): void {
-    const config = this.config;
-    if (!config || indexes.length < 2) return;
-    const chosen = [...indexes].sort((a, b) => a - b);
-    this.compared = chosen;
-    this.picking = false;
-    this.picked = [];
-    this.open = "compare";
-    this.sheet.hidden = true;
-    this.viewer.show({
-      version: 1, kind: "compare", background: config.background, mode: chosen.length === 2 ? "slider" : "grid",
-      items: chosen.map((index) => ({ ...config.items[index]!, number: index + 1 })),
-      title: this.t("common.compare"),
-      ...(config.title ? { subtitle: config.title } : {}),
-    }, {
-      back: { label: this.t("gallery.back_to_gallery"), go: () => this.toGrid() },
       ...(this.offersFull() ? { full: () => this.request(this.context.mode === "fullscreen" ? "inline" : "fullscreen") } : {}),
     });
     this.viewer.setMode(this.context.mode);
@@ -317,13 +223,6 @@ export class Gallery implements View<GalleryConfig> {
   }
 
   key(event: KeyboardEvent): void {
-    if (this.open) {
-      this.viewer.key(event);
-      return;
-    }
-    if (event.key === "Escape" && this.picking) {
-      event.preventDefault();
-      this.stopPicking();
-    }
+    if (this.open) this.viewer.key(event);
   }
 }

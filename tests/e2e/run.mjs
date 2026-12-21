@@ -438,7 +438,7 @@ await scenario("one picture that comes as bytes shows large, read through the ch
   await app.locator("#gallery .gal-viewer .cmp-zoom").waitFor();
 });
 
-await scenario("a grid of five opens one, steps through them, and compares two", {
+await scenario("a grid of five opens one, steps through them, and offers no comparison", {
   sandbox: true, csp: APP_CSP, capabilities: { serverResources: {} }, resources, width: 760,
   toolResult: result(gallery(["small", "large", "wide", "cut", "small"].map((name, i) => byBytes(name, { label: `Seed ${i + 1}` })))),
 }, async ({ page, app }) => {
@@ -455,16 +455,9 @@ await scenario("a grid of five opens one, steps through them, and compares two",
   assert.equal(await app.locator("#gallery .gal-viewer .cmp-tag .cmp-n").textContent(), "3");
   await app.locator("#gallery .gal-viewer .cmp-screen").press("Escape");
   await app.locator("#gallery .gal-sheet").waitFor();
-  await app.locator("#gallery .gal-sheet .cmp-act .solid").click(); // Compare
-  await tiles.nth(1).click();
+  assert.equal(await app.locator("#gallery .gal-sheet button:not(.gal-tile)").count(), 0, "the grid has no buttons of its own");
   await tiles.nth(4).click();
-  const go = app.locator("#gallery .gal-sheet .cmp-act .solid");
-  assert.match(await go.textContent(), /\(2\)/);
-  await go.click();
-  await app.locator("#gallery .gal-viewer .cmp-handle").waitFor();
-  assert.deepEqual(await app.locator("#gallery .gal-viewer .cmp-tag .cmp-n").allTextContents(), ["2", "5"], "the gallery's numbers stay");
-  await app.locator("#gallery .gal-viewer .cmp-chip").first().click(); // back
-  await app.locator("#gallery .gal-sheet").waitFor();
+  assert.equal(await app.locator("#gallery .gal-viewer .cmp-subtitle").textContent(), "5 / 5");
 });
 
 await scenario("a whole picture sent along shows whole where the chat reads nothing, and the reason shows for one that is not", {
@@ -494,7 +487,7 @@ await scenario("a gallery of pictures by URL, after a comparison, takes its plac
     { src: `${ORIGIN}/small.png`, label: "A" }, { src: `${ORIGIN}/wide.png`, label: "B" }])));
   await app.locator("#gallery .gal-tile").nth(1).waitFor();
   assert.equal(await app.locator("#compare").isHidden(), true);
-  await app.locator("#gallery .gal-sheet .cmp-act .solid").click(); // two pictures: straight to the comparison
+  await app.locator("#gallery .gal-tile").nth(1).click();
   await app.locator("#gallery .gal-viewer .cmp-cell img").first().waitFor();
   assert.equal(await app.locator("#gallery .gal-viewer .cmp-act .solid").count(), 1, "pictures by URL can be opened");
 });

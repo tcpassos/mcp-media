@@ -1,6 +1,5 @@
 {
   "common.compare": "Comparar",
-  "common.cancel": "Cancelar",
   "common.download": "Baixar",
   "common.open_new_tab": "Abrir em nova aba",
   "common.full_window": "Tela cheia",
@@ -60,10 +59,7 @@
   "gallery.count.other": "{n} imagens",
   "gallery.labeled": "{n}: {label}",
   "gallery.back_to_gallery": "Todas as imagens",
-  "gallery.pick_to_compare": "Selecione de duas a quatro imagens para comparar",
-  "gallery.pick_most": "No máximo quatro",
   "gallery.position": "{n} / {total}",
-  "gallery.compare_count": "Comparar ({n})",
   "details.label": "Detalhes",
   "details.open": "Mostrar {name}",
   "details.copy": "Copiar texto",

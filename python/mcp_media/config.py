@@ -341,8 +341,8 @@ def gallery_config(
     background: str = "checker",
 ) -> dict[str, Any]:
     """A config for the page to show one picture large, or up to 24 as a grid: a click
-    opens one large, with zoom and the arrows to the next, and Compare opens two to
-    four side by side. Each picture comes from `gallery_image`.
+    opens one large, with zoom and the arrows to the next. To put some of them side by
+    side, send a `compare_config` instead. Each picture comes from `gallery_image`.
 
     The page numbers the pictures from 1: tell the model in the tool's text which
     picture each number is, as for a comparison.
