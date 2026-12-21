@@ -172,3 +172,11 @@ def test_a_detail_can_be_a_list_of_named_values():
     for bad in ([], [("a",)], [("a", 3)], [("", "x")], [("a", " ")], [("a", "b")] * (mcp_media.DETAIL_FIELDS_MAX + 1)):
         with pytest.raises(ValueError):
             mcp_media.detail_fields(bad)
+
+
+def test_details_script_is_one_inline_script():
+    script = mcp_media.details_script()
+    assert script.startswith("<script>") and script.endswith("</script>")
+    inner = script[len("<script>"):-len("</script>")]
+    assert "</script" not in inner.lower() and "<!--" not in inner
+    assert "McpMediaDetails" in inner

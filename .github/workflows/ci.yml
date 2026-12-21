@@ -16,7 +16,7 @@ jobs:
       - run: npm ci          # builds too (prepare)
       - run: npm test
       - name: The page in the Python package is the one built from these sources
-        run: git diff --exit-code python/mcp_media/media.html
+        run: git diff --exit-code python/mcp_media/media.html python/mcp_media/details.js
       - run: npm install --no-save playwright && npx playwright install --with-deps chromium
       - run: npm run e2e
 

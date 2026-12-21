@@ -1,0 +1,91 @@
+/* The details panel and its button, on their own: the media page uses them, and so can
+   any other page that embeds the panel (src/embed.ts). Every rule is under a det- class,
+   and the few page-wide rules the panel relies on are repeated here for its own elements
+   only, at no specificity, so that the host page's own rules for its buttons and icons win
+   over nothing of the panel and the panel's win over the reset. */
+:where(.det-panel, .det-open), :where(.det-panel, .det-open) * { box-sizing: border-box; }
+:where(.det-panel, .det-open) button, :where(.det-open) { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-decoration: none; }
+:where(.det-panel, .det-open) svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2;
+      stroke-linecap: round; stroke-linejoin: round; display: block; }
+:where(.det-panel, .det-open) svg .fill { fill: currentColor; stroke: none; }
+.det-panel[hidden], .det-open[hidden], .det-note[hidden], .det-cut[hidden], .det-text[hidden], .det-list[hidden] { display: none; }
+
+/* ===== Texts of a picture or a video ===================================
+   One quiet button among the controls; a glass panel that slides down over the top of
+   the screen. Dark over the media whatever the chat's theme, like the controls. */
+.det-open { background: #000000a6; border: 1px solid #ffffff24; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+            display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 10px; border-radius: 999px;
+            font-size: 13px; font-weight: 500; color: #fff; white-space: nowrap; flex: none; max-width: 45%;
+            box-shadow: 0 1px 2px #0004, 0 4px 12px #0000002e;
+            transition: background .14s, transform .18s cubic-bezier(.22, 1, .36, 1), opacity .18s; }
+.det-open:hover { background: #000000cc; }
+.det-open:active { transform: scale(.97); }
+.det-open svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; display: block; flex: none; }
+.det-label { overflow: hidden; text-overflow: ellipsis; }
+.det-open.det-hiding { opacity: 0; transform: translateY(4px) scale(.96); pointer-events: none; }
+@container (max-width: 420px) { .det-label { display: none; } .det-open { padding: 0 8px; } }
+
+.det-panel { position: absolute; left: 0; right: 0; top: 0; z-index: 7; max-height: min(78%, 340px); display: flex; flex-direction: column;
+             color: #f1f1f5; background: linear-gradient(to bottom, #0a0a0eeb, #0a0a0ed6);
+             -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2);
+             box-shadow: inset 0 -1px 0 #ffffff14, 0 12px 32px -12px #00000080;
+             transform: translateY(calc(-100% - 1px)); transition: transform .2s cubic-bezier(.22, 1, .36, 1);
+             user-select: text; -webkit-user-select: text; cursor: auto; }
+.det-panel.on { transform: none; transition-duration: .36s; }
+.det-head, .det-body { opacity: 0; transform: translateY(-6px); transition: opacity .12s, transform .12s cubic-bezier(.22, 1, .36, 1); }
+.det-panel.on .det-head, .det-panel.on .det-body { opacity: 1; transform: none; transition-duration: .28s; }
+.det-panel.on .det-head { transition-delay: .08s; }
+.det-panel.on .det-body { transition-delay: .13s; }
+.det-head { display: flex; align-items: center; gap: 4px; padding: 8px 8px 4px 16px; flex: none; min-width: 0; }
+.det-tabs { display: flex; gap: 2px; flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; margin-left: -8px; }
+.det-tabs.over-l { -webkit-mask-image: linear-gradient(to right, transparent, #000 16px); mask-image: linear-gradient(to right, transparent, #000 16px); }
+.det-tabs.over-r { -webkit-mask-image: linear-gradient(to left, transparent, #000 16px); mask-image: linear-gradient(to left, transparent, #000 16px); }
+.det-tabs.over-l.over-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent); mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent); }
+.det-tabs.single { margin-left: 0; }
+.det-tab { flex: none; margin: 0; border: 0; background: none; padding: 4px 8px; border-radius: 6px; font-size: 13px; font-weight: 500; color: #f1f1f59e; white-space: nowrap;
+           transition: color .14s, background .14s; }
+.det-tab:hover { color: #fff; }
+.det-tab:focus-visible { outline-offset: -2px; }
+.det-tab[aria-selected=true] { color: #fff; background: #ffffff1a; box-shadow: inset 0 1px 0 #ffffff14; }
+.det-tabs.single .det-tab { padding-left: 0; color: #fff; background: none; box-shadow: none; cursor: default; }
+.det-note { font-size: 12px; line-height: 18px; padding: 0 8px; border-radius: 999px; border: 1px solid #ffffff2e; color: #f1f1f5b8; white-space: nowrap;
+            flex: none; }
+.det-note:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.det-note[title] { cursor: help; }
+.det-gap { flex: 1 1 auto; }
+.det-said { font-size: 12px; color: #34d399; white-space: nowrap; flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; opacity: 0; transform: translateX(6px);
+            transition: opacity .14s, transform .22s cubic-bezier(.22, 1, .36, 1); }
+.det-said.on { opacity: 1; transform: none; }
+.det-panel svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; }
+.det-panel svg .fill, .det-open svg .fill { fill: currentColor; stroke: none; }
+.det-icon { margin: 0; border: 0; background: none; padding: 0; position: relative; width: 32px; height: 32px; border-radius: 6px; color: #f1f1f5cc; flex: none; display: grid; place-items: center;
+            transition: background .14s, color .14s; }
+.det-icon:hover { background: #ffffff1a; color: #fff; }
+.det-icon svg { width: 16px; height: 16px; stroke-width: 1.6; }
+.det-copy .det-a, .det-copy .det-b { position: absolute; inset: 0; display: grid; place-items: center; transition: opacity .14s, transform .22s cubic-bezier(.22, 1, .36, 1); }
+.det-copy .det-b { opacity: 0; color: #34d399; }
+.det-copy .det-b svg { stroke-width: 1.8; }
+.det-copy .draw { stroke-dasharray: 22; stroke-dashoffset: 22; transition: stroke-dashoffset .26s cubic-bezier(.22, 1, .36, 1) .06s; }
+.det-copy.done { background: #34d39924; }
+.det-copy.done .det-a { opacity: 0; transform: scale(.8); }
+.det-copy.done .det-b { opacity: 1; }
+.det-copy.done .draw { stroke-dashoffset: 0; }
+.det-body { min-height: 0; flex: 1 1 auto; display: flex; flex-direction: column; }
+.det-text, .det-list { margin: 0; padding: 0 16px 16px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+            font: 13px/20px ui-monospace, "Cascadia Mono", Consolas, monospace; color: #ececf2;
+            scrollbar-width: thin; scrollbar-color: #ffffff40 transparent; }
+.det-text.more, .det-list.more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent); }
+.det-text:focus-visible, .det-list:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.det-fields { display: grid; grid-template-columns: fit-content(96px) minmax(0, 1fr); column-gap: 16px; row-gap: 4px; align-content: start; white-space: normal; }
+.det-row { display: contents; }
+.det-fields dt { font: 400 12px/18px system-ui, -apple-system, "Segoe UI", sans-serif; padding-bottom: 2px; color: #f1f1f59e; }
+.det-fields dd { margin: 0; min-width: 0; overflow-wrap: break-word; font-variant-numeric: tabular-nums; }
+.det-aside { color: #f1f1f58a; }
+.det-cut { margin: 0; padding: 0 16px 12px; font-size: 12px; color: #f7c86b; flex: none; }
+.det-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.det-panel button:focus-visible, .det-open:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) {
+  .det-panel, .det-head, .det-body, .det-open, .det-said { transform: none !important; transition-property: opacity !important; }
+  .det-panel { opacity: 0; transition: opacity .12s; }
+  .det-panel.on { opacity: 1; }
+}

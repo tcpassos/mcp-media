@@ -14,6 +14,21 @@ def page() -> str:
     return resources.files("mcp_media").joinpath("media.html").read_text(encoding="utf-8")
 
 
+def details_script() -> str:
+    """The details panel of the media page on its own, as a `<script>` element to put in
+    another page of an MCP App (the page is a single file, so it goes inline). It sets
+    `McpMediaDetails` on the page:
+
+        const details = McpMediaDetails.attach(surface, {screen, locale});
+        controls.append(details.button);
+        details.set(the_details);  // the `details` a server gives a picture: see `detail`
+
+    `attach` returns the button, `set`, `setLocale`, `owns(target)` (a key or click of the
+    panel's, for the page to leave alone), `isOpen`, `dismiss` and `destroy`."""
+    script = resources.files("mcp_media").joinpath("details.js").read_text(encoding="utf-8")
+    return f"<script>{script}</script>"
+
+
 def origin(url: str) -> str:
     """The origin of an http or https URL (`https://host:port`), which is what a chat
     program's content policy names: no path, no query."""

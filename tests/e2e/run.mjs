@@ -553,6 +553,60 @@ await scenario("a picture with no texts has no button, and a video has its own",
   assert.equal(await app.locator("#screen .det-panel").evaluate((p) => p.hidden), true, "a view hidden with its panel open leaves it hidden");
 });
 
+// The panel on its own, in a page of another app whose styles would break it if it leaned on the media page's.
+const detailsScript = readFileSync(new URL("../../dist-embed/details.js", import.meta.url), "utf8");
+await (async () => {
+  const name = "the details panel works embedded in another page";
+  const context = await browser.newContext({ viewport: { width: 600, height: 700 }, colorScheme: "light" });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const file = join(work, "embedded.html");
+  writeFileSync(file, `<!doctype html><html><head><style>
+    *{box-sizing:border-box;min-width:0} button{background:#c00;border:3px solid #0c0;padding:9px}
+    svg{width:40px;height:40px} :root{--line:red} .ghost,.row,.icon,.gap{display:none}
+    #area{width:400px;height:360px;background:#123} #scr{width:200px;height:200px;background:#000}
+  </style></head><body><div id="area"><div id="scr"></div><textarea id="tx"></textarea></div><div id="bar"></div>
+  <script>${detailsScript}</script>
+  <script>window.d = McpMediaDetails.attach(document.getElementById("area"), {screen: document.getElementById("scr"), locale: "pt-BR"});
+  document.getElementById("bar").append(window.d.button);</script></body></html>`);
+  try {
+    await page.goto(pathToFileURL(file).href);
+    const open = page.locator("#bar .det-open");
+    assert.equal(await open.isHidden(), true, "nothing to show: no button");
+    await page.evaluate(() => window.d.set([{ title: { en: "Prompt", "pt-BR": "Prompt" }, text: "a red fox" },
+      { title: { en: "Settings", "pt-BR": "Parâmetros" }, fields: [{ label: { en: "Seed", "pt-BR": "Semente" }, value: "42" }] }]));
+    assert.equal((await open.textContent()).trim(), "Prompt, Parâmetros");
+    const icon = await open.locator("svg").boundingBox();
+    assert.ok(Math.abs(icon.width - 16) < 1, `icon ${icon.width}`);
+    await open.click();
+    const panel = page.locator("#area .det-panel.on");
+    await panel.waitFor();
+    await page.waitForTimeout(450);
+    const tabs = await page.locator(".det-tab").evaluateAll((all) => all.map((t) => t.getBoundingClientRect().toJSON()));
+    assert.ok(tabs[0].right <= tabs[1].left + 0.5, "the tabs do not overlap");
+    assert.notEqual(await page.locator(".det-tab").first().evaluate((t) => getComputedStyle(t).backgroundColor), "rgb(204, 0, 0)", "the page's button style stays out");
+    assert.equal(await page.evaluate(() => window.d.owns(document.querySelector(".det-text"))), true);
+    await page.keyboard.press("Escape");
+    await page.locator("#area .det-panel").waitFor({ state: "hidden" });
+    await open.click();
+    await panel.waitFor();
+    await page.locator("#tx").click();
+    assert.equal(await page.evaluate(() => document.activeElement.id), "tx", "a press on a field outside the screen still reaches it");
+    await page.evaluate(() => window.d.set([]));
+    assert.equal(await open.isHidden(), true);
+    await page.evaluate(() => window.d.destroy());
+    assert.equal(await page.locator(".det-open, .det-panel").count(), 0);
+    assert.equal(await page.locator("style#mcp-media-details").count(), 1);
+    assert.deepEqual(errors, [], "the page raised errors");
+    console.log(`ok   ${name}`);
+  } catch (error) {
+    failures++;
+    console.log(`FAIL ${name}\n     ${String(error.message).split("\n").join("\n     ")}`);
+  }
+  await context.close();
+})();
+
 await browser.close();
 server.close();
 if (failures) {
