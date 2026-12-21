@@ -1,6 +1,5 @@
 {
   "common.compare": "Compare",
-  "common.cancel": "Cancel",
   "common.download": "Download",
   "common.open_new_tab": "Open in new tab",
   "common.full_window": "Full window",
@@ -60,10 +59,7 @@
   "gallery.count.other": "{n} pictures",
   "gallery.labeled": "{n}: {label}",
   "gallery.back_to_gallery": "All pictures",
-  "gallery.pick_to_compare": "Select two to four pictures to compare",
-  "gallery.pick_most": "Four at most",
   "gallery.position": "{n} / {total}",
-  "gallery.compare_count": "Compare ({n})",
   "details.label": "Details",
   "details.open": "Show {name}",
   "details.copy": "Copy text",

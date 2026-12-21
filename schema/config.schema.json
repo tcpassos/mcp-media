@@ -715,7 +715,7 @@
               }
             ]
           },
-          "description": "The pictures, numbered from 1 on the page. A click opens one large; Compare opens two to four side by side."
+          "description": "The pictures, numbered from 1 on the page. A click opens one large."
         },
         "background": {
           "enum": [

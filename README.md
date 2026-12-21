@@ -62,9 +62,8 @@ a grid of rows that fill the width, each numbered.
 
 - A click opens a picture large; the arrows go to the one before or after it, `Esc`
   back to the grid. The whole window where the chat program offers it.
-- Compare opens two to four of them side by side, in the comparison above, keeping
-  the grid's numbers ("the 7" in the chat means the same picture everywhere). With two
-  pictures it opens both at once.
+- The numbers are the ones the user answers with in the chat ("the 7"). To put some of
+  them side by side, the server sends a comparison with them.
 
 ## Pictures with no URL
 

@@ -16,7 +16,7 @@ from mcp_media.config import (BACKGROUNDS, CHIPS_MAX, COMPARE_MAX, COMPARE_MIN, 
                               detail, detail_fields, full_url, gallery_config, gallery_image, tool_result, video_config)
 from mcp_media.page import RESOURCE_MIME, origin, page, resource_meta
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"
 
 __all__ = ["BACKGROUNDS", "CHIPS_MAX", "COMPARE_MAX", "COMPARE_MIN", "COMPARE_MODES", "CONFIG_KEY", "DETAIL_FIELDS_MAX",
            "DETAIL_TEXT_MAX", "DETAILS_MAX", "FULL_MAX", "GALLERY_MAX", "RESOURCE_MIME", "THUMB_MAX", "compare_config", "compare_image",
