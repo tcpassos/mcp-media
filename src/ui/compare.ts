@@ -212,6 +212,16 @@ export class Compare implements View<CompareConfig> {
     this.mixed = shapes.length > 1 && Math.max(...shapes) / Math.min(...shapes) > 1.02;
   }
 
+  /** Moves focus onto the pictures and says what is shown, for whoever opened them from elsewhere. */
+  focus(said: string): void {
+    this.screen.tabIndex = -1;
+    this.screen.setAttribute("role", "group");
+    this.screen.setAttribute("aria-label", said);
+    // Stepping with Previous or Next keeps focus on that button; otherwise it comes to the pictures.
+    if (!this.controls.contains(document.activeElement)) this.screen.focus({ preventScroll: true });
+    this.live.textContent = said;
+  }
+
   relabel(): void {
     this.details.relabel();
     if (this.config) this.draw();
@@ -345,7 +355,14 @@ export class Compare implements View<CompareConfig> {
     return button;
   }
 
+  /** Draws the controls again, keeping focus on the same control when it had it. */
   private drawControls(): void {
+    const focused = this.controls.contains(document.activeElement) ? document.activeElement!.getAttribute("aria-label") : null;
+    this.buildControls();
+    if (focused) this.controls.querySelector<HTMLElement>(`[aria-label="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+  }
+
+  private buildControls(): void {
     const t = this.t;
     this.controls.replaceChildren();
     this.hint?.remove();
@@ -353,7 +370,8 @@ export class Compare implements View<CompareConfig> {
     this.scale = this.real = null;
     const back = this.extras.back;
     if (back && (this.inGrid || (!this.fromGrid && (this.solo === null || this.single)))) {
-      this.controls.append(this.button("cmp-chip cmp-glass", "previous", back.label, back.go));
+      // Back always leads to a grid: its own icon, never mistaken for the previous picture.
+      this.controls.append(this.button("cmp-chip cmp-glass", "grid", back.label, back.go));
     }
     const groups: DetailGroup[] = this.inGrid ? [] : this.shown.flatMap((index) => {
       const item = this.items[index]!;
@@ -377,7 +395,7 @@ export class Compare implements View<CompareConfig> {
     } else if (this.solo !== null) {
       this.controls.append(this.button("cmp-chip cmp-glass", "previous", t("compare.back"), () => this.setSolo(null)));
     } else {
-      if (this.fromGrid) this.controls.append(this.button("cmp-chip cmp-glass", "previous", t("compare.back_to_grid"), () => this.toGrid()));
+      if (this.fromGrid) this.controls.append(this.button("cmp-chip cmp-glass", "grid", t("compare.back_to_grid"), () => this.toGrid()));
       const modes = h("div", { class: "cmp-modes cmp-glass", role: "group", "aria-label": t("compare.modes") });
       const choices: [CompareMode, IconName, string][] = [["slider", "slider", t("compare.slider")], ["side", "side", t("compare.side")], ["blink", "swap", t("compare.swap")]];
       for (const [mode, iconName, text] of choices) {

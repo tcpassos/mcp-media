@@ -66,7 +66,7 @@ export class Gallery implements View<GalleryConfig> {
     this.tiles = config.items.map((image, index) => this.tile(image, index));
     this.grid.replaceChildren(...this.tiles.map((tile) => tile.element));
     this.root.hidden = false;
-    if (config.items.length === 1) this.showOne(0);
+    if (config.items.length === 1) this.showOne(0, false);
     else this.toGrid();
   }
 
@@ -80,7 +80,7 @@ export class Gallery implements View<GalleryConfig> {
     this.drawInfo();
     this.tiles.forEach((tile, index) => tile.element.setAttribute("aria-label", this.name(tile.image, index)));
     // The open picture carries texts the gallery gave it: give them again.
-    if (this.open) this.showOne(this.current);
+    if (this.open) this.showOne(this.current, false);
     else this.viewer.relabel();
   }
 
@@ -154,7 +154,8 @@ export class Gallery implements View<GalleryConfig> {
     }).catch(() => undefined);
   }
 
-  private showOne(index: number): void {
+  /** `focus`: opened by the user, so focus follows and the picture is announced. */
+  private showOne(index: number, focus = true): void {
     const config = this.config;
     if (!config) return;
     const count = config.items.length;
@@ -173,6 +174,10 @@ export class Gallery implements View<GalleryConfig> {
       ...(this.offersFull() ? { full: () => this.request(this.context.mode === "fullscreen" ? "inline" : "fullscreen") } : {}),
     });
     this.viewer.setMode(this.context.mode);
+    if (focus) {
+      const name = this.name(config.items[this.current]!, this.current);
+      this.viewer.focus(many ? `${name}, ${this.t("gallery.position", { n: this.current + 1, total: count })}` : name);
+    }
   }
 
   // ----- Layout: rows of even height that fill the width, as photo sites do -------

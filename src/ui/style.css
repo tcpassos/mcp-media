@@ -4,7 +4,7 @@
 :root { --own-panel: #1b1b1e; --own-text: #ececf1;
         --panel: var(--color-background-primary, var(--own-panel));
         --text: var(--color-text-primary, var(--own-text));
-        --dim: var(--color-text-secondary, color-mix(in srgb, var(--text) 60%, var(--panel)));
+        --dim: var(--color-text-secondary, color-mix(in srgb, var(--text) 66%, var(--panel)));
         --line: color-mix(in srgb, var(--panel) 84%, var(--text));
         --raised: color-mix(in srgb, var(--panel) 92%, var(--text));
         --accent-a: #8b5cf6; --accent-b: #ec4899;
@@ -153,6 +153,10 @@ body.full .cmp { border: 0; height: 100vh; display: flex; flex-direction: column
 .cmp-screen.dragging { cursor: grabbing; }
 .cmp-cells { position: absolute; inset: 0; display: grid; gap: 2px; }
 .cmp-cell { position: relative; overflow: hidden; background: var(--screen); }
+/* Focus on the pictures, from the keyboard: a ring inside the edge, over the pictures and under the controls. */
+.cmp-screen:focus { outline: none; }
+.cmp-screen:focus-visible::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 5;
+  box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 4px #0009; }
 .cmp-cell img { position: absolute; left: 0; top: 0; max-width: none; pointer-events: none; -webkit-user-drag: none; display: block; }
 .cmp-cell img.hard { image-rendering: pixelated; }
 /* What shows through a picture's transparent parts, only where the picture is: a drawn
@@ -251,7 +255,7 @@ body.full .cmp { border: 0; height: 100vh; display: flex; flex-direction: column
 .gal > .cmp { margin: 0 auto; }
 .gal-sheet[hidden], .gal > div[hidden] { display: none; }
 body.full .gal-sheet { height: 100vh; }
-.gal-grid { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: var(--screen); overflow-y: auto; align-content: flex-start; }
+.gal-grid { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; overflow-y: auto; align-content: flex-start; }
 .gal-tile { position: relative; padding: 0; border: 0; border-radius: 4px; overflow: hidden; cursor: zoom-in; flex: none;
             background: #1a1a1e; outline-offset: -3px; }
 .gal-tile img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
