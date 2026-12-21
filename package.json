@@ -1,10 +1,10 @@
 {
   "name": "mcp-media",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Media inside the chat, as an MCP App: a video player that plays, steps frame by frame, slows down and loops.",
   "scripts": {
     "test": "vitest run",
-    "build": "tsc && vite build && node scripts/place.mjs",
+    "build": "tsc && vite build && vite build -c vite.embed.config.ts && node scripts/place.mjs",
     "typecheck": "tsc",
     "e2e": "node tests/e2e/run.mjs",
     "prepare": "npm run build",
@@ -21,10 +21,12 @@
   "type": "module",
   "exports": {
     "./media.html": "./dist/index.html",
-    "./config.schema.json": "./schema/config.schema.json"
+    "./config.schema.json": "./schema/config.schema.json",
+    "./details.js": "./dist-embed/details.js"
   },
   "files": [
     "dist/index.html",
+    "dist-embed/details.js",
     "schema"
   ],
   "engines": {

@@ -44,7 +44,7 @@ export class DetailsPanel {
   private readonly note: HTMLElement;
   /** What the note means, read out with it (its `title` only shows on hover). */
   private readonly noteSaid: HTMLElement;
-  private readonly id = `det${++panels}`;
+  private readonly id = `mcp-media-det${++panels}`;
   private readonly body: HTMLPreElement;
   /** Where a detail made of named values shows them, in place of `body`. */
   private readonly list: HTMLElement;
@@ -59,12 +59,21 @@ export class DetailsPanel {
   private shownKey = "";
   private timer: ReturnType<typeof setTimeout> | undefined;
   private closing: ReturnType<typeof setTimeout> | undefined;
+  /** Closes the panel on a press outside it; removed by `destroy`. */
+  private readonly outside: (event: PointerEvent) => void;
+  private resized: ResizeObserver | undefined;
 
+  /**
+   * `screen` is what the panel covers and what a press that only closes it spares (the
+   * picture that would swap, the video that would play). `surface`, when given, is what
+   * the panel covers in its place, a larger area around the screen.
+   */
   constructor(
     private readonly text: () => Text,
     private readonly screen: HTMLElement,
+    surface: HTMLElement = screen,
   ) {
-    this.button = h("button", { type: "button", class: "det-open cmp-glass", "aria-expanded": "false" }) as HTMLButtonElement;
+    this.button = h("button", { type: "button", class: "det-open", "aria-expanded": "false" }) as HTMLButtonElement;
     this.button.hidden = true;
     this.tabsBox = h("div", { class: "det-tabs", role: "tablist" });
     this.note = h("span", { class: "det-note" });
@@ -84,15 +93,24 @@ export class DetailsPanel {
       this.noteSaid,
       this.live);
     this.panel.hidden = true;
-    screen.append(this.panel);
+    surface.append(this.panel);
 
-    this.button.addEventListener("click", () => this.setOpen(true));
+    this.button.addEventListener("click", () => this.setOpen(!this.isOpen));
+    // Focus that leaves the panel for the page (Tab past it, a field under it) closes it,
+    // so nothing hidden under the panel holds the focus.
+    this.panel.addEventListener("focusout", (event) => {
+      const to = event.relatedTarget;
+      if (this.isOpen && to instanceof Node && !this.panel.contains(to) && !this.button.contains(to)) this.setOpen(false, false);
+    });
     this.close.addEventListener("click", () => this.setOpen(false));
     this.copy.addEventListener("click", () => void this.copyText());
     this.body.addEventListener("scroll", () => this.fade());
     this.list.addEventListener("scroll", () => this.fade());
     this.tabsBox.addEventListener("scroll", () => this.edges(), { passive: true });
-    if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => this.edges()).observe(this.tabsBox);
+    if (typeof ResizeObserver !== "undefined") {
+      this.resized = new ResizeObserver(() => this.edges());
+      this.resized.observe(this.tabsBox);
+    }
     // The screen under the panel pans, zooms and plays on its own pointer events: the panel's stay in it.
     for (const type of ["pointerdown", "click", "dblclick", "wheel", "touchstart"]) {
       this.panel.addEventListener(type, (event) => event.stopPropagation(), { passive: true });
@@ -117,16 +135,17 @@ export class DetailsPanel {
     });
     // A press outside closes the panel. On the screen under it, that press does only
     // that: it does not also swap the pictures, move the split or play the video.
-    document.addEventListener("pointerdown", (event) => {
+    this.outside = (event) => {
       const target = event.target as Node;
       if (!this.isOpen || this.panel.contains(target) || this.button.contains(target)) return;
       this.setOpen(false, false);
-      // A control (play, the slider, a mode) still does its job: only the picture or the video is spared.
-      if (this.screen.contains(target) && !(target instanceof Element && target.closest("button, input, select, a, [role=slider]"))) {
+      // A control (play, the slider, a mode, a field) still does its job: only the picture or the video is spared.
+      if (this.screen.contains(target) && !(target instanceof Element && target.closest("button, input, select, textarea, label, a, [role=slider], [contenteditable]"))) {
         event.stopPropagation();
         this.swallowClick();
       }
-    }, true);
+    };
+    document.addEventListener("pointerdown", this.outside, true);
     this.relabel();
   }
 
@@ -194,6 +213,16 @@ export class DetailsPanel {
       if (tab) button.textContent = this.nameOf(tab);
     });
     if (this.tabs.length) this.showTab(this.current, false);
+  }
+
+  /** Takes the panel and its button out of the page, for good. */
+  destroy(): void {
+    this.dismiss();
+    document.removeEventListener("pointerdown", this.outside, true);
+    this.resized?.disconnect();
+    clearTimeout(this.timer);
+    this.panel.remove();
+    this.button.remove();
   }
 
   /** Closes the panel at once, with no slide: its view is being hidden. */

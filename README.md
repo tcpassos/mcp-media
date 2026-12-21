@@ -120,6 +120,15 @@ page knows nothing of what they are.
   value, and Copy writes them one to a line (`Seed: 42`). Up to 40 fields.
 - With more than two texts the button says "Details" and names them all in its label.
 
+The same panel can go in another page of your app (an editor, a board) with
+`details_script()` (Python) or the package's `details.js`: a script that brings its own
+styles and texts and sets `McpMediaDetails` on the page. `McpMediaDetails.attach(surface,
+{screen, locale})` puts the panel over `surface` and returns its `button`, to place among
+your controls; `set(details)` takes the same `details` as above. `screen`, inside the
+surface, is the picture or video a press that only closes the panel leaves alone. `owns(target)`
+says whether a key or a click is the panel's, `setLocale` changes its language, and
+`destroy` takes it out. Its styles are all under `det-` classes and lean on none of your page's.
+
 ## How it works
 
 ```
@@ -321,15 +330,15 @@ come from your server, in whatever language it writes them.
 
 ```
 npm install         # builds too
-npm run build       # dist/index.html, copied to python/mcp_media/media.html
+npm run build       # dist/index.html and dist-embed/details.js, copied to python/mcp_media/
 npm test            # the config, the time arithmetic and the language tables, without a browser
 npm run e2e         # the built page in Chromium, framed by a stand-in chat program
 npm run playground  # dist/playground.html: the page with a stand-in chat, to try by hand
 pip install -e "python[test,example]" && pytest python
 ```
 
-The built page is committed in the Python package so that installing from git needs no
-Node; CI fails when it is not the one the sources build. The videos the end-to-end tests
+The built page and panel are committed in the Python package so that installing from git needs no
+Node; CI fails when they are not the ones the sources build. The videos the end-to-end tests
 play are in `tests/fixtures`, made by `tests/fixtures/make.py`.
 
 ```
