@@ -14,11 +14,21 @@ def test_a_full_config():
     config = mcp_media.video_config(
         "https://pod.example/a.mp4", title=" Wan 2.2 ", subtitle="seed 1", chips=["5.1 s", " ", "832 × 480"],
         fps=16, width=832, height=480, audio=True, loop=False, poster="https://pod.example/a.jpg",
-        filename="clip.mp4")
+        download="https://pod.example/a.mp4?download=1", filename="clip.mp4")
+    assert config["download"] == "https://pod.example/a.mp4?download=1"
     assert config["title"] == "Wan 2.2" and config["chips"] == ["5.1 s", "832 × 480"]
     assert (config["fps"], config["width"], config["height"]) == (16, 832, 480)
     assert config["audio"] is True and config["loop"] is False
     assert config["poster"] == "https://pod.example/a.jpg" and config["filename"] == "clip.mp4"
+
+
+def test_an_address_to_save_from():
+    image = mcp_media.gallery_image("https://pod.example/a.png", download="https://pod.example/a.png?download=1")
+    assert image["download"] == "https://pod.example/a.png?download=1"
+    with pytest.raises(ValueError, match="download"):
+        mcp_media.gallery_image("https://pod.example/a.png", download="file:///a.png")
+    with pytest.raises(ValueError, match="src"):
+        mcp_media.gallery_image(resource="my-server://image/1", download="https://pod.example/a.png")
 
 
 @pytest.mark.parametrize("src", ["javascript:alert(1)", "file:///x.mp4", "/media/a.mp4", "data:video/mp4;base64,AA"])

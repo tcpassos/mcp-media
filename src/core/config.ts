@@ -30,6 +30,11 @@ export interface PlayerConfig {
   readonly audio: boolean;
   /** Whether the video starts again at its end. */
   readonly loop: boolean;
+  /**
+   * Where the same file is served to be saved (`Content-Disposition: attachment`), at an
+   * http or https URL. What the chat program is given to download; without it, `src`.
+   */
+  readonly download?: string;
   /** The file name to offer when the user downloads the video. */
   readonly filename?: string;
   /** Texts shown on request over the video. */
@@ -95,6 +100,11 @@ export interface MediaImage {
   /** The picture's size in pixels, so the page can take its shape before it loads. */
   readonly width?: number;
   readonly height?: number;
+  /**
+   * Where the same file is served to be saved (`Content-Disposition: attachment`), at an
+   * http or https URL. What the chat program is given to download; without it, `src`.
+   */
+  readonly download?: string;
   /** The file name to offer when the user downloads it, or to show when it cannot be downloaded. */
   readonly filename?: string;
   /** Texts shown on request over the picture. */
@@ -152,6 +162,7 @@ export interface PlayerConfigMessage {
   height?: number;
   audio?: boolean;
   loop?: boolean;
+  download?: string;
   filename?: string;
   details?: DetailMessage[];
 }
@@ -187,6 +198,7 @@ export interface MediaImageMessage {
   meta?: string;
   width?: number;
   height?: number;
+  download?: string;
   filename?: string;
   details?: DetailMessage[];
 }
@@ -402,6 +414,7 @@ function parseVideo(value: Record<string, unknown>): PlayerConfig {
   if (title) config.title = title;
   const subtitle = text(value["subtitle"], "subtitle");
   if (subtitle) config.subtitle = subtitle;
+  if (value["download"] !== undefined && value["download"] !== null) config.download = webUrl(value["download"], "download");
   const filename = text(value["filename"], "filename");
   if (filename) config.filename = filename;
   const fps = positive(value["fps"], "fps", 1000);
@@ -468,6 +481,7 @@ function parseImage(item: unknown, index: number, what: string): MediaImage {
   if (label) image.label = label;
   const meta = text(item["meta"], `${field}meta`, CHIP_LENGTH);
   if (meta) image.meta = meta;
+  if (item["download"] !== undefined && item["download"] !== null) image.download = webUrl(item["download"], `${field}download`);
   const filename = text(item["filename"], `${field}filename`);
   if (filename) image.filename = filename;
   Object.assign(image, shape(item, field));
