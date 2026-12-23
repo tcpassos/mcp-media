@@ -253,6 +253,7 @@ Answer the tool with the config in `_meta["mcp-media"]`:
 | `width`, `height` | The video's shape before it loads. Both or neither. |
 | `audio` | `true` when the video has sound: a sound button, and it plays with sound. Default `false`: muted, no button. |
 | `loop` | Default `true`. |
+| `download` | Where the same file is served to be saved. Default: `src`. See [Downloads](#downloads). |
 | `filename` | The name offered on download. Default: the last part of the URL's path. |
 
 ### The config of a comparison
@@ -280,6 +281,7 @@ Answer the tool with the config in `_meta["mcp-media"]`:
 | `items[].label` | What tells it from the others. Up to 60 characters. |
 | `items[].meta` | A short, quieter text beside the label, such as the size. |
 | `items[].width`, `items[].height` | Its shape before it loads. Both or neither. |
+| `items[].download` | Where the file of `src` is served to be saved. Default: `src`. See [Downloads](#downloads). |
 | `items[].filename` | The name offered on download. |
 | `title`, `subtitle` | Under the pictures. |
 | `mode` | How it opens. Two pictures: `slider` (default), `side` or `blink`. Three or four: `grid`. |
@@ -301,6 +303,13 @@ accepted, and leaves alone fields it does not know. So a signed URL in an old
 conversation may have expired by then: the page says so, and calling the tool again
 makes a fresh one.
 
+<a id="downloads"></a>**Downloads need an attachment.** The page asks the chat program to download the file
+(`ui/download-file`, with a link). Some, such as Open WebUI, open that link in a new
+tab, where a browser shows a picture or plays a video instead of saving it. Serve the
+file at a second address with `Content-Disposition: attachment; filename="clip.mp4"`
+(the same URL with `?download=1`, say) and give it as `download`: the browser then
+saves the file, and Open in new tab still shows `src`.
+
 **Seeking needs `Range`.** The browser asks for parts of the file to jump in it. A
 server that answers `Range` requests with the whole file lets the video play but
 not step or jump.
@@ -309,7 +318,7 @@ not step or jump.
 
 | | |
 |---|---|
-| Open WebUI | Announces MCP Apps (`io.modelcontextprotocol/ui`), shows the page in the conversation, opens links and downloads (a link to download opens in a new tab). No full window. To be tried with this page. |
+| Open WebUI | Announces MCP Apps (`io.modelcontextprotocol/ui`), shows the page in the conversation, opens links and downloads (it opens the link to download in a new tab: give [`download`](#downloads)). No full window. To be tried with this page. |
 | Claude Desktop | Shows MCP Apps, also from a server over stdio. In a chat it reads resources for the page (`serverResources`): pictures as bytes work, a 16 MB one in under 0.2 s (tried on Windows, 15/12/2026). In the Code tab (19.39161) it reads only the page's own `ui://` resource and, on the account tried, lets the page call no tools (18/12/2026): give pictures `full`. Blocks `blob:` URLs; offers no download. |
 | Cursor | Announces MCP Apps, but 3.34 does not open the page (it never reads it). Also blocks pictures from other sites in markdown. |
 | Others | The page speaks MCP Apps `2026-01-26` and uses only `ui/initialize`, `ui/open-link` and `ui/download-file` (where the host offers them), `resources/read` (for pictures given as `resource`), `ui/request-display-mode`, size notifications and the host context (theme, language, height). |

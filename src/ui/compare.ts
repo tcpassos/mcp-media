@@ -473,7 +473,7 @@ export class Compare implements View<CompareConfig> {
     if (this.context.info?.downloadFile) {
       this.info.append(menuButton("ghost", "download", t("common.download"), (item) => {
         const name = fileName(item, "image");
-        this.context.host.downloadFile(item.src, name, imageMimeOf(name)).catch(() => this.note(t("compare.image_download_failed")));
+        this.context.host.downloadFile(item.download ?? item.src, name, imageMimeOf(name)).catch(() => this.note(t("compare.image_download_failed")));
       }));
     }
     this.info.append(menuButton("solid", "open", t("common.open_new_tab"), (item) => this.openLink(item.src)));

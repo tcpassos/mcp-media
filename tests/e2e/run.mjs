@@ -169,6 +169,19 @@ await scenario("uses the host to open, download and fill the window", {
   await app.locator("body:not(.full)").waitFor();
 });
 
+await scenario("downloads from the address to save from, and opens the other", {
+  capabilities: { openLinks: {}, downloadFile: {} }, toolResult: result(config({ download: `${ORIGIN}/clip.webm?download=1` })),
+}, async ({ page, app }) => {
+  await ready(app);
+  await app.locator("#download").click();
+  await page.waitForFunction(() => window.calls.some((c) => c.method === "ui/download-file"));
+  const [download] = await calls(page, "ui/download-file");
+  assert.deepEqual(download.contents, [{ type: "resource_link", uri: `${ORIGIN}/clip.webm?download=1`, name: "clip.webm", mimeType: "video/webm" }]);
+  await app.locator("#open").click();
+  await page.waitForFunction(() => window.calls.some((c) => c.method === "ui/open-link"));
+  assert.deepEqual(await calls(page, "ui/open-link"), [{ url: `${ORIGIN}/clip.webm` }]);
+});
+
 await scenario("speaks Portuguese, with sound and a light chat", {
   context: { locale: "pt-BR", theme: "light" },
   toolResult: result(config({ audio: true, loop: false })),
@@ -252,7 +265,7 @@ await scenario("words only, or an error after a video, take the page's place", {
 const pictures = (extra = {}) => ({
   version: 1, kind: "compare", title: "Upscale 2x", subtitle: "4x-UltraSharp", items: [
     { src: `${ORIGIN}/small.png`, label: "Original", meta: "80 × 80", width: 80, height: 80 },
-    { src: `${ORIGIN}/large.png`, label: "Upscale 2x", meta: "160 × 160", width: 160, height: 160, filename: "upscale.png" },
+    { src: `${ORIGIN}/large.png`, label: "Upscale 2x", meta: "160 × 160", width: 160, height: 160, filename: "upscale.png", download: `${ORIGIN}/large.png?download=1` },
   ], ...extra,
 });
 const loaded = (app, count) => app.locator(".cmp-cell img").evaluateAll(
@@ -379,7 +392,7 @@ await scenario("speaks Portuguese, and downloads and opens through the host", {
   await app.locator("#compare .cmp-menu button").nth(1).click();
   await page.waitForFunction(() => window.calls.some((c) => c.method === "ui/download-file"));
   const [download] = await calls(page, "ui/download-file");
-  assert.deepEqual(download.contents, [{ type: "resource_link", uri: `${ORIGIN}/large.png`, name: "upscale.png", mimeType: "image/png" }]);
+  assert.deepEqual(download.contents, [{ type: "resource_link", uri: `${ORIGIN}/large.png?download=1`, name: "upscale.png", mimeType: "image/png" }]);
   await app.locator("#compare .cmp-act .solid").click();
   await app.locator("#compare .cmp-menu button").nth(0).click();
   await page.waitForFunction(() => window.calls.some((c) => c.method === "ui/open-link"));

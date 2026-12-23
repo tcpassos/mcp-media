@@ -74,6 +74,12 @@
           "type": "boolean",
           "default": true
         },
+        "download": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https?://",
+          "description": "Where the same file is served to be saved, with Content-Disposition: attachment. What the chat program is given to download. Default: src."
+        },
         "filename": {
           "type": "string",
           "maxLength": 200,
@@ -292,6 +298,12 @@
                 "exclusiveMinimum": 0,
                 "maximum": 100000
               },
+              "download": {
+                "type": "string",
+                "format": "uri",
+                "pattern": "^https?://",
+                "description": "Where the same file is served to be saved, with Content-Disposition: attachment. What the chat program is given to download. Default: src."
+              },
               "filename": {
                 "type": "string",
                 "maxLength": 200,
@@ -423,6 +435,9 @@
               }
             },
             "dependentRequired": {
+              "download": [
+                "src"
+              ],
               "width": [
                 "height"
               ],
@@ -554,6 +569,12 @@
                 "exclusiveMinimum": 0,
                 "maximum": 100000
               },
+              "download": {
+                "type": "string",
+                "format": "uri",
+                "pattern": "^https?://",
+                "description": "Where the same file is served to be saved, with Content-Disposition: attachment. What the chat program is given to download. Default: src."
+              },
               "filename": {
                 "type": "string",
                 "maxLength": 200,
@@ -685,6 +706,9 @@
               }
             },
             "dependentRequired": {
+              "download": [
+                "src"
+              ],
               "width": [
                 "height"
               ],

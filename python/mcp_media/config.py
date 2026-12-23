@@ -158,6 +158,7 @@ def video_config(
     audio: bool = False,
     loop: bool = True,
     poster: str | None = None,
+    download: str | None = None,
     filename: str | None = None,
     details: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
@@ -172,6 +173,9 @@ def video_config(
     the frame number. `width` and `height` give the page the video's shape before it
     loads. `audio` says the video has sound: only then is there a sound button (a
     browser cannot tell). `loop` (on by default) starts the video again at its end.
+    `download` is where the same file is served to be saved, with `Content-Disposition:
+    attachment`: some chat programs only open the link they are given to download, and a
+    browser plays a video it opens (default: `src`).
     `filename` is the name offered on download (default: the last part of the URL).
     `details` are texts the user can open over the video, each made with `detail`.
     """
@@ -179,6 +183,8 @@ def video_config(
     config: dict[str, Any] = {"version": 1, "kind": "video", "src": src}
     if poster is not None:
         config["poster"] = _web_url(poster, "poster")
+    if download is not None:
+        config["download"] = _web_url(download, "download")
     for key, value in (("title", title), ("subtitle", subtitle), ("filename", filename)):
         if value is not None and not isinstance(value, str):
             raise ValueError(f"{key} must be text")
@@ -271,6 +277,7 @@ def compare_image(
     meta: str | None = None,
     width: int | None = None,
     height: int | None = None,
+    download: str | None = None,
     filename: str | None = None,
     details: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
@@ -292,7 +299,9 @@ def compare_image(
     `label` tells it from the others ("Original", "Seed 42"); the page also numbers every
     picture, so the user can answer "the 2" in the chat. `meta` is a short, quieter text
     beside the label, such as the size. `width` and `height` give the page its shape
-    before it loads. `filename` is the name offered on download, or shown when the
+    before it loads. `download` is where the file of `src` is served to be saved, with
+    `Content-Disposition: attachment` (see `video_config`; default: `src`).
+    `filename` is the name offered on download, or shown when the
     picture came as bytes. `details` are texts the user can open over the picture, each
     made with `detail` (in a comparison, those of every picture on screen).
     """
@@ -301,6 +310,10 @@ def compare_image(
     image: dict[str, Any] = {"kind": "image"}
     if src is not None:
         image["src"] = _web_url(src, "src")
+    if download is not None:
+        if src is None:
+            raise ValueError("download goes with src")
+        image["download"] = _web_url(download, "download")
     if resource is not None:
         if not isinstance(resource, str) or not re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", resource) or len(resource) > 2048:
             raise ValueError("resource must be a URI")

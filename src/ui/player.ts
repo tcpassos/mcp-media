@@ -186,7 +186,7 @@ export class Player implements View<PlayerConfig> {
       const config = this.config;
       if (!config) return;
       const name = fileName(config);
-      this.host.downloadFile(config.src, name, mimeOf(name)).catch(() => this.note(this.t("player.download_failed")));
+      this.host.downloadFile(config.download ?? config.src, name, mimeOf(name)).catch(() => this.note(this.t("player.download_failed")));
     });
 
     dom.timeline.addEventListener("pointerdown", () => (this.seeking = true));

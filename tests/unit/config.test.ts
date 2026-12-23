@@ -100,6 +100,11 @@ describe("fileName", () => {
   it("is the config's, or the last part of the path", () => {
     expect(fileName(parseConfig(base))).toBe("a b.mp4");
     expect(fileName(parseConfig({ ...base, filename: "x.mp4" }))).toBe("x.mp4");
+    // The name is the file's, whatever address it is saved from.
+    const saved = parseConfig({ ...base, download: "https://pod.example/save?id=9" });
+    expect(saved).toMatchObject({ download: "https://pod.example/save?id=9" });
+    expect(fileName(saved)).toBe(fileName(parseConfig(base)));
+    expect(() => parseConfig({ ...base, download: "javascript:alert(1)" })).toThrow("download");
     expect(fileName(parseConfig({ ...base, src: "https://pod.example/" }))).toBe("video");
     expect(fileName({ src: "https://pod.example/" }, "image")).toBe("image");
   });
