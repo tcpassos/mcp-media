@@ -97,10 +97,10 @@ export class DetailsPanel {
 
     this.button.addEventListener("click", () => this.setOpen(!this.isOpen));
     // Focus that leaves the panel for the page (Tab past it, a field under it) closes it,
-    // so nothing hidden under the panel holds the focus.
+    // so nothing hidden under the panel holds the focus. One that covers nothing stays.
     this.panel.addEventListener("focusout", (event) => {
       const to = event.relatedTarget;
-      if (this.isOpen && to instanceof Node && !this.panel.contains(to) && !this.button.contains(to)) this.setOpen(false, false);
+      if (this.isOpen && !this.inFlow && to instanceof Node && !this.panel.contains(to) && !this.button.contains(to)) this.setOpen(false, false);
     });
     this.close.addEventListener("click", () => this.setOpen(false));
     this.copy.addEventListener("click", () => void this.copyText());
@@ -137,7 +137,7 @@ export class DetailsPanel {
     // that: it does not also swap the pictures, move the split or play the video.
     this.outside = (event) => {
       const target = event.target as Node;
-      if (!this.isOpen || this.panel.contains(target) || this.button.contains(target)) return;
+      if (!this.isOpen || this.inFlow || this.panel.contains(target) || this.button.contains(target)) return;
       this.setOpen(false, false);
       // A control (play, the slider, a mode, a field) still does its job: only the picture or the video is spared.
       if (this.screen.contains(target) && !(target instanceof Element && target.closest("button, input, select, textarea, label, a, [role=slider], [contenteditable]"))) {
@@ -151,6 +151,11 @@ export class DetailsPanel {
 
   get isOpen(): boolean {
     return this.panel.classList.contains("on");
+  }
+
+  /** Whether the view gives the panel a place of its own, where it covers nothing: it then stays until it is closed. */
+  private get inFlow(): boolean {
+    return getComputedStyle(this.panel).position === "relative";
   }
 
   /** Whether a key or a click belongs to the panel, so the view leaves it alone. */
@@ -252,9 +257,9 @@ export class DetailsPanel {
     } else {
       this.panel.classList.remove("on");
       this.button.classList.remove("det-hiding");
-      // No slide to wait for when motion is reduced or the panel is no longer drawn (its view
+      // No slide to wait for when motion is reduced, the panel has a place of its own or the panel is no longer drawn (its view
       // was hidden in the same moment); and none comes if the slide is cut short.
-      if (matchMedia("(prefers-reduced-motion: reduce)").matches || !this.panel.getClientRects().length) this.panel.hidden = true;
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches || this.inFlow || !this.panel.getClientRects().length) this.panel.hidden = true;
       else this.closing = setTimeout(() => { if (!this.isOpen) this.panel.hidden = true; }, CLOSE_MS);
       if (focus) this.button.focus({ preventScroll: true });
     }

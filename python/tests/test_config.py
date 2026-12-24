@@ -190,3 +190,24 @@ def test_details_script_is_one_inline_script():
     inner = script[len("<script>"):-len("</script>")]
     assert "</script" not in inner.lower() and "<!--" not in inner
     assert "McpMediaDetails" in inner
+
+
+def test_an_audio_by_address_or_whole():
+    config = mcp_media.audio_config("https://pod.example/a.flac", title="Voice", chips=["2 s"],
+                                    download="https://pod.example/a.flac?download=1", filename="a.flac")
+    assert config == {"version": 1, "kind": "audio", "src": "https://pod.example/a.flac", "title": "Voice", "chips": ["2 s"],
+                      "download": "https://pod.example/a.flac?download=1", "filename": "a.flac"}
+    whole = mcp_media.audio_config(full=mcp_media.full_url(b"fLaC", "audio/flac"), loop=True)
+    assert whole == {"version": 1, "kind": "audio", "full": "data:audio/flac;base64,ZkxhQw==", "loop": True}
+
+
+@pytest.mark.parametrize("given", [{}, {"full": "data:image/png;base64,AAAA"}, {"src": "file:///a.flac"},
+                                   {"full": "data:audio/flac;base64,ZkxhQw==", "download": "https://pod.example/a"}])
+def test_an_audio_the_page_would_refuse(given):
+    with pytest.raises(ValueError):
+        mcp_media.audio_config(**given)
+
+
+def test_a_picture_is_never_an_audio():
+    with pytest.raises(ValueError, match="use full_url"):
+        mcp_media.gallery_image(full=mcp_media.full_url(b"fLaC", "audio/flac"))

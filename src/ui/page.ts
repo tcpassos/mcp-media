@@ -1,4 +1,4 @@
-import { ConfigError, findConfig, parseConfig, type MediaConfig } from "../core/config.js";
+import { ConfigError, findConfig, parseConfig, type MediaConfig, type PlayerConfig } from "../core/config.js";
 import type { DisplayMode, Host, HostInfo, ToolResult } from "../host/host.js";
 import { mergeLook, type Look } from "../host/look.js";
 import type { ImageReader } from "./images.js";
@@ -40,7 +40,7 @@ export interface View<C extends MediaConfig = MediaConfig> {
 }
 
 export interface Views {
-  readonly video: View<Extract<MediaConfig, { kind: "video" }>>;
+  readonly video: View<PlayerConfig>;
   readonly compare: View<Extract<MediaConfig, { kind: "compare" }>>;
   readonly gallery: View<Extract<MediaConfig, { kind: "gallery" }>>;
 }
@@ -141,8 +141,8 @@ export class Page {
     this.shown = view;
     this.erred = false;
     this.statusLine.hidden = true;
-    // A new result starts inline: the player and a gallery's picture have their own way back from fullscreen.
-    if (view !== this.views.video && this.context.mode === "fullscreen") {
+    // A new result starts inline: a video and a gallery's picture have their own way back from fullscreen.
+    if (config.kind !== "video" && this.context.mode === "fullscreen") {
       this.context.host.requestDisplayMode("inline").then((mode) => {
         this.context.mode = mode;
         this.shown?.setMode(mode);

@@ -1,6 +1,6 @@
 # Run with: python tests/fixtures/make.py tests/fixtures   (needs av and pillow)
 """Builds the e2e fixtures: two videos of 2 s at 16 fps (32 frames), each frame a different shade, frame number as
-bars; and three pictures to compare, one twice the size of another and one with a transparent background."""
+bars; an audio of 2 s; and three pictures to compare, one twice the size of another and one with a transparent background."""
 import sys
 import av
 from PIL import Image, ImageDraw
@@ -20,6 +20,22 @@ def make(path, codec, w, h):
 
 make(sys.argv[1] + "/clip.webm", "libvpx-vp9", 160, 90)
 make(sys.argv[1] + "/tall.webm", "libvpx-vp9", 90, 160)
+
+
+def tone(path):
+    """Two seconds of a quiet tone that swells three times, mono."""
+    import numpy as np
+    rate = 16000
+    t = np.arange(2 * rate) / rate
+    wave = (np.sin(2 * np.pi * 220 * t) * np.sin(3 * np.pi * t / 2) ** 2 * 6000).astype(np.int16)
+    with av.open(path, "w") as out:
+        s = out.add_stream("flac", rate=rate, layout="mono")
+        frame = av.AudioFrame.from_ndarray(wave[None, :], format="s16", layout="mono")
+        frame.sample_rate = rate
+        for p in [*s.encode(frame), *s.encode()]:
+            out.mux(p)
+
+tone(sys.argv[1] + "/tone.flac")
 
 
 def picture(path, size, alpha=False, height=None):

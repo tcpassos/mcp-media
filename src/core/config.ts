@@ -11,10 +11,12 @@ import { cleanTag, FALLBACK, pickTag } from "./i18n.js";
  */
 export interface PlayerConfig {
   readonly version: 1;
-  /** What the page shows. Only `video` so far; a config without it is a video. */
-  readonly kind: "video";
-  /** The video: an http or https URL. */
-  readonly src: string;
+  /** A video, or an audio, which has the same controls and no picture. A config without it is a video. */
+  readonly kind: "video" | "audio";
+  /** The file: an http or https URL. An audio may have only `full`. */
+  readonly src?: string;
+  /** The whole audio, as a `data:` URL sent with the result, and played in place of `src`. */
+  readonly full?: string;
   /** A picture shown before the video plays: an http or https URL. */
   readonly poster?: string;
   readonly title?: string;
@@ -148,6 +150,23 @@ export interface GalleryConfig {
 /** Whatever the page shows: what `parseConfig` gives. */
 export type MediaConfig = PlayerConfig | CompareConfig | GalleryConfig;
 
+/** The config as a server writes it: what `parseConfig` accepts for an audio. */
+export interface AudioConfigMessage {
+  version: 1;
+  kind: "audio";
+  /** `src`, `full` or both. */
+  src?: string;
+  full?: string;
+  title?: string;
+  subtitle?: string;
+  chips?: string[];
+  loop?: boolean;
+  /** Goes with `src`. */
+  download?: string;
+  filename?: string;
+  details?: DetailMessage[];
+}
+
 /** The config as a server writes it: what `parseConfig` accepts for a video. */
 export interface PlayerConfigMessage {
   version: 1;
@@ -239,7 +258,7 @@ export const COMPARE_MAX = 4;
 export const GALLERY_MAX = 24;
 /** The longest `thumb`, in characters: about 64 KB of picture. */
 export const THUMB_MAX = 90_000;
-/** The longest `full`, in characters: about 6 MB of picture. */
+/** The longest `full`, in characters: about 6 MB of picture or audio. */
 export const FULL_MAX = 8_400_000;
 const RESOURCE_LENGTH = 2048;
 /** Most texts of one picture or video, and the longest of each part. */
@@ -250,6 +269,7 @@ const DETAIL_NOTE_TITLE_LENGTH = 200;
 export const DETAIL_FIELDS_MAX = 40;
 const DETAIL_FIELD_VALUE_LENGTH = 300;
 const DETAIL_FIELD_ASIDE_LENGTH = 40;
+const AUDIO = /^data:audio\/(flac|mpeg|ogg|wav);base64,[A-Za-z0-9+/]+={0,2}$/;
 const THUMB = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 
 export class ConfigError extends Error {}
@@ -293,10 +313,10 @@ export function parseConfig(value: unknown): MediaConfig {
   if (!isObject(value)) throw new ConfigError("the config must be an object");
   if (value["version"] !== 1) throw new ConfigError(`this page reads config version 1, not ${String(value["version"])}`);
   const kind = value["kind"] ?? "video";
-  if (kind === "video") return parseVideo(value);
+  if (kind === "video" || kind === "audio") return parsePlayer(value, kind);
   if (kind === "compare") return parseCompare(value);
   if (kind === "gallery") return parseGallery(value);
-  throw new ConfigError(`this page shows a video, a comparison or a gallery, not ${String(kind)}: it may be older than the server`);
+  throw new ConfigError(`this page shows a video, an audio, a comparison or a gallery, not ${String(kind)}: it may be older than the server`);
 }
 
 /** The width and height, when both are given and fit; neither otherwise. */
@@ -393,33 +413,42 @@ function parseFields(value: unknown): DetailField[] | undefined {
   return fields.length ? fields : undefined;
 }
 
-function parseVideo(value: Record<string, unknown>): PlayerConfig {
+function parsePlayer(value: Record<string, unknown>, kind: PlayerConfig["kind"]): PlayerConfig {
+  const video = kind === "video";
   const chips = value["chips"] ?? [];
   if (!Array.isArray(chips)) throw new ConfigError("chips must be a list of text");
   const config: {
     -readonly [K in keyof PlayerConfig]: PlayerConfig[K];
   } = {
     version: 1,
-    kind: "video",
-    src: webUrl(value["src"], "src"),
+    kind,
     chips: chips
       .map((chip, index) => text(chip, `chips[${index}]`, CHIP_LENGTH))
       .filter((chip): chip is string => chip !== undefined)
       .slice(0, CHIPS_MAX),
-    audio: value["audio"] === true,
-    loop: value["loop"] !== false,
+    audio: !video || value["audio"] === true,
+    loop: video ? value["loop"] !== false : value["loop"] === true,
   };
-  if (value["poster"] !== undefined && value["poster"] !== null) config.poster = webUrl(value["poster"], "poster");
+  if (video || (value["src"] !== undefined && value["src"] !== null)) config.src = webUrl(value["src"], "src");
+  if (!video) {
+    // As a picture's: one the page would not play is left out.
+    const full = value["full"];
+    if (typeof full === "string" && full.length <= FULL_MAX && AUDIO.test(full)) config.full = full;
+    if (!config.src && !config.full) throw new ConfigError("src or full is needed");
+  }
+  if (video && value["poster"] !== undefined && value["poster"] !== null) config.poster = webUrl(value["poster"], "poster");
   const title = text(value["title"], "title");
   if (title) config.title = title;
   const subtitle = text(value["subtitle"], "subtitle");
   if (subtitle) config.subtitle = subtitle;
-  if (value["download"] !== undefined && value["download"] !== null) config.download = webUrl(value["download"], "download");
+  if (config.src && value["download"] !== undefined && value["download"] !== null) config.download = webUrl(value["download"], "download");
   const filename = text(value["filename"], "filename");
   if (filename) config.filename = filename;
-  const fps = positive(value["fps"], "fps", 1000);
-  if (fps) config.fps = fps;
-  Object.assign(config, shape(value, ""));
+  if (video) {
+    const fps = positive(value["fps"], "fps", 1000);
+    if (fps) config.fps = fps;
+    Object.assign(config, shape(value, ""));
+  }
   const details = parseDetails(value["details"]);
   if (details) config.details = details;
   return config;

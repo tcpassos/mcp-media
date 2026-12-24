@@ -146,6 +146,23 @@ def _details(details: list[dict[str, Any]] | None) -> list[dict[str, Any]] | Non
     return [dict(entry) for entry in details]
 
 
+def _words_around(config: dict[str, Any], title: str | None, subtitle: str | None,
+                  filename: str | None, chips: list[str] | None) -> None:
+    for key, value in (("title", title), ("subtitle", subtitle), ("filename", filename)):
+        if value is not None and not isinstance(value, str):
+            raise ValueError(f"{key} must be text")
+        if value and value.strip():
+            config[key] = value.strip()
+    if chips:
+        if any(not isinstance(chip, str) for chip in chips):
+            raise ValueError("chips must be text")
+        kept = [chip.strip() for chip in chips if chip.strip()]
+        if len(kept) > CHIPS_MAX:
+            raise ValueError(f"at most {CHIPS_MAX} chips")
+        if kept:
+            config["chips"] = kept
+
+
 def video_config(
     src: str,
     *,
@@ -185,19 +202,7 @@ def video_config(
         config["poster"] = _web_url(poster, "poster")
     if download is not None:
         config["download"] = _web_url(download, "download")
-    for key, value in (("title", title), ("subtitle", subtitle), ("filename", filename)):
-        if value is not None and not isinstance(value, str):
-            raise ValueError(f"{key} must be text")
-        if value and value.strip():
-            config[key] = value.strip()
-    if chips:
-        if any(not isinstance(chip, str) for chip in chips):
-            raise ValueError("chips must be text")
-        kept = [chip.strip() for chip in chips if chip.strip()]
-        if len(kept) > CHIPS_MAX:
-            raise ValueError(f"at most {CHIPS_MAX} chips")
-        if kept:
-            config["chips"] = kept
+    _words_around(config, title, subtitle, filename, chips)
     if _positive(fps, "fps", 1000) is not None:
         config["fps"] = fps
     if (width is None) != (height is None):
@@ -210,6 +215,57 @@ def video_config(
         config["audio"] = True
     if not loop:
         config["loop"] = False
+    kept_details = _details(details)
+    if kept_details:
+        config["details"] = kept_details
+    return config
+
+
+#: The types an audio may have when it is sent whole.
+_AUDIO_TYPES = {"audio/flac", "audio/mpeg", "audio/ogg", "audio/wav"}
+_AUDIO = re.compile(r"^data:audio/(flac|mpeg|ogg|wav);base64,[A-Za-z0-9+/]+={0,2}$")
+
+
+def audio_config(
+    src: str | None = None,
+    *,
+    full: str | None = None,
+    title: str | None = None,
+    subtitle: str | None = None,
+    chips: list[str] | None = None,
+    loop: bool = False,
+    download: str | None = None,
+    filename: str | None = None,
+    details: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """A config for the page to play an audio: the controls of a video in a low card, in
+    the chat's colours, with no picture.
+
+    `src` is the audio, at an http or https URL the user's browser can reach (name its
+    origin with `resource_meta`). A server with no such address gives `full` instead: the
+    whole file, from `full_url`, sent in the tool result and kept with the conversation,
+    so for short audio only. An audio with `full` alone cannot be downloaded or opened
+    from the page: give the model the path in the tool's text.
+
+    Not looped unless `loop` says so. The rest is as in `video_config`; `download` goes
+    with `src`.
+    """
+    if src is None and full is None:
+        raise ValueError("give src or full")
+    config: dict[str, Any] = {"version": 1, "kind": "audio"}
+    if src is not None:
+        config["src"] = _web_url(src, "src")
+    if full is not None:
+        if not isinstance(full, str) or len(full) > FULL_MAX or not _AUDIO.fullmatch(full):
+            raise ValueError("full must be a data: URL of a FLAC, MP3, Ogg or WAV: use full_url")
+        config["full"] = full
+    if download is not None:
+        if src is None:
+            raise ValueError("download goes with src")
+        config["download"] = _web_url(download, "download")
+    _words_around(config, title, subtitle, filename, chips)
+    if loop:
+        config["loop"] = True
     kept_details = _details(details)
     if kept_details:
         config["details"] = kept_details
@@ -238,20 +294,20 @@ def _text(value: str | None, field: str, most: int) -> str | None:
 #: Most pictures in a gallery; the longest `thumb`, in characters (about 64 KB of picture).
 GALLERY_MAX = 24
 THUMB_MAX = 90_000
-#: The longest `full`, in characters (about 6 MB of picture).
+#: The longest `full`, in characters (about 6 MB of picture or audio).
 FULL_MAX = 8_400_000
 _THUMB_TYPES = {"image/png", "image/jpeg", "image/webp"}
 _THUMB = re.compile(r"^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$")
 
 
 def full_url(data: bytes, mime_type: str) -> str:
-    """A `data:` URL of a whole picture, for `full`: PNG, JPEG or WebP, at most
-    `FULL_MAX` characters."""
-    if mime_type not in _THUMB_TYPES:
-        raise ValueError(f"a full picture is one of {', '.join(sorted(_THUMB_TYPES))}")
+    """A `data:` URL of a whole file, for `full`: a picture (PNG, JPEG or WebP) or an
+    audio (FLAC, MP3, Ogg or WAV), at most `FULL_MAX` characters."""
+    if mime_type not in _THUMB_TYPES | _AUDIO_TYPES:
+        raise ValueError(f"a full file is one of {', '.join(sorted(_THUMB_TYPES | _AUDIO_TYPES))}")
     url = f"data:{mime_type};base64,{base64.b64encode(data).decode('ascii')}"
     if len(url) > FULL_MAX:
-        raise ValueError(f"a full picture is at most {FULL_MAX} characters as a data: URL")
+        raise ValueError(f"a full file is at most {FULL_MAX} characters as a data: URL")
     return url
 
 
