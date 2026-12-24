@@ -36,7 +36,7 @@ body.full #app { border: 0; height: 100vh; display: flex; flex-direction: column
 body.full #screen { flex: 1 1 auto; height: auto !important; }
 
 /* ----- The screen ----- */
-#screen { position: relative; background: var(--screen); color: #fff; overflow: hidden; user-select: none; }
+#screen { --ink: #fff; position: relative; background: var(--screen); color: var(--ink); overflow: hidden; user-select: none; }
 #video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--screen); display: block; }
 .glass { background: #ffffff1f; border: 1px solid #ffffff2e; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: #fff; }
 #chips { position: absolute; top: 14px; left: 14px; right: 64px; display: flex; flex-wrap: wrap; gap: 8px; pointer-events: none; }
@@ -64,20 +64,20 @@ body.full #screen { flex: 1 1 auto; height: auto !important; }
 #screen.idle { cursor: none; }
 .row { display: flex; align-items: center; gap: 6px; margin-top: 8px; min-width: 0; }
 .gap { flex: 1 1 auto; }
-.rule { width: 1px; height: 22px; background: #ffffff33; margin: 0 4px; }
+.rule { width: 1px; height: 22px; background: color-mix(in srgb, var(--ink) 20%, transparent); margin: 0 4px; }
 .icon { width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; flex: none; }
-.icon:hover:not(:disabled) { background: #ffffff1f; }
-.key { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: #ffffff26; flex: none; }
-.key:hover { background: #ffffff3a; }
-#time { margin-left: 6px; flex: 0 1 auto; min-width: 0; font-variant-numeric: tabular-nums; white-space: nowrap; color: #ffffffd9; overflow: hidden; text-overflow: ellipsis; }
-#time b { font-weight: 600; color: #fff; }
-#frames { color: #ffffffa6; white-space: pre; }
-#speeds { display: flex; padding: 3px; border-radius: 10px; background: #ffffff17; flex: none; }
-#speeds button { padding: 4px 9px; border-radius: 7px; font-size: 13px; font-variant-numeric: tabular-nums; color: #ffffffd9; }
-#speeds button[aria-pressed=true] { background: #fff; color: #111; font-weight: 600; }
-.pill { display: flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 10px; flex: none; color: #ffffffa6; }
+.icon:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 12%, transparent); }
+.key { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, var(--ink) 15%, transparent); flex: none; }
+.key:hover { background: color-mix(in srgb, var(--ink) 23%, transparent); }
+#time { margin-left: 6px; flex: 0 1 auto; min-width: 0; font-variant-numeric: tabular-nums; white-space: nowrap; color: color-mix(in srgb, var(--ink) 85%, transparent); overflow: hidden; text-overflow: ellipsis; }
+#time b { font-weight: 600; color: var(--ink); }
+#frames { color: color-mix(in srgb, var(--ink) 65%, transparent); white-space: pre; }
+#speeds { display: flex; padding: 3px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 9%, transparent); flex: none; }
+#speeds button { padding: 4px 9px; border-radius: 7px; font-size: 13px; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--ink) 85%, transparent); }
+#speeds button[aria-pressed=true] { background: var(--ink); color: var(--on-ink, #111); font-weight: 600; }
+.pill { display: flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 10px; flex: none; color: color-mix(in srgb, var(--ink) 65%, transparent); }
 .pill[aria-pressed=true] { background: #8b5cf63d; color: #e9ddff; }
-.pill:hover { background: #ffffff1f; }
+.pill:hover { background: color-mix(in srgb, var(--ink) 12%, transparent); }
 
 /* Sound: the button, and a volume bar that opens to its left on hover or keyboard focus,
    so the button stays under the pointer. Touch screens have no hover, and phones set
@@ -88,21 +88,21 @@ body.full #screen { flex: 1 1 auto; height: auto !important; }
 #audio:hover #volume, #audio:has(:focus-visible) #volume, #volume:active, #audio.open #volume { width: 76px; opacity: 1; margin: 0 4px 0 6px; }
 @media (hover: none), (max-width: 480px) { #volume { display: none; } }
 #volume::-webkit-slider-runnable-track { height: 4px; border-radius: 2px;
-  background: linear-gradient(#fff, #fff) 0 0 / var(--level) 100% no-repeat, #ffffff3d; }
+  background: linear-gradient(var(--ink), var(--ink)) 0 0 / var(--level) 100% no-repeat, color-mix(in srgb, var(--ink) 24%, transparent); }
 #volume::-moz-range-track { height: 4px; border-radius: 2px;
-  background: linear-gradient(#fff, #fff) 0 0 / var(--level) 100% no-repeat, #ffffff3d; }
-#volume::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: #fff; }
-#volume::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: #fff; }
+  background: linear-gradient(var(--ink), var(--ink)) 0 0 / var(--level) 100% no-repeat, color-mix(in srgb, var(--ink) 24%, transparent); }
+#volume::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: var(--ink); }
+#volume::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--ink); }
 
 /* The timeline: what was played in the accent, what the browser holds lighter. */
 #timeline { -webkit-appearance: none; appearance: none; width: 100%; height: 16px; margin: 0; background: transparent; cursor: pointer; display: block;
             --played: 0%; --buffered: 0%; }
 #timeline::-webkit-slider-runnable-track { height: 5px; border-radius: 3px;
   background: linear-gradient(90deg, var(--accent-a), var(--accent-b)) 0 0 / var(--played) 100% no-repeat,
-              linear-gradient(#ffffff5c, #ffffff5c) 0 0 / var(--buffered) 100% no-repeat, #ffffff2e; }
+              linear-gradient(color-mix(in srgb, var(--ink) var(--held, 36%), transparent), color-mix(in srgb, var(--ink) var(--held, 36%), transparent)) 0 0 / var(--buffered) 100% no-repeat, color-mix(in srgb, var(--ink) 18%, transparent); }
 #timeline::-moz-range-track { height: 5px; border-radius: 3px;
   background: linear-gradient(90deg, var(--accent-a), var(--accent-b)) 0 0 / var(--played) 100% no-repeat,
-              linear-gradient(#ffffff5c, #ffffff5c) 0 0 / var(--buffered) 100% no-repeat, #ffffff2e; }
+              linear-gradient(color-mix(in srgb, var(--ink) var(--held, 36%), transparent), color-mix(in srgb, var(--ink) var(--held, 36%), transparent)) 0 0 / var(--buffered) 100% no-repeat, color-mix(in srgb, var(--ink) 18%, transparent); }
 #timeline::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -5.5px; border-radius: 50%;
                                   background: #fff; box-shadow: 0 0 0 4px #8b5cf659, 0 1px 4px #0008; }
 #timeline::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px #8b5cf659, 0 1px 4px #0008; }
@@ -123,6 +123,38 @@ body.full #screen { flex: 1 1 auto; height: auto !important; }
 .solid { background: var(--text); color: var(--panel); font-weight: 500; }
 .solid:hover { opacity: .9; }
 
+/* ----- An audio: the same controls with no picture, in a low card of the chat's colours ----- */
+#app.sound #screen { --ink: var(--text); --on-ink: var(--panel); background: none; display: flex; flex-direction: column; }
+#app.sound #video { display: none; }
+#app.sound #chips { position: static; padding: 14px 14px 0; }
+#app.sound #chips:empty { display: none; }
+#app.sound #chips span { background: var(--raised); border-color: var(--line); -webkit-backdrop-filter: none; backdrop-filter: none; }
+#app.sound #controls { position: static; padding: 12px 14px 4px; background: none; }
+#app.sound #message { position: static; place-content: start; padding: 16px 14px 4px; text-align: left; background: none; }
+#app.sound #message-hint { color: var(--dim); }
+/* One that did not load has nothing to control, but its texts can still be read. */
+#app.sound #message:not([hidden]) ~ #controls :is(#timeline, .row > :not(.det-open)) { display: none; }
+#app.sound #message:not([hidden]) ~ #controls:has(.det-open[hidden]) { display: none; }
+#app.sound #message:not([hidden]) ~ #controls { padding-top: 0; }
+#app.sound #timeline { height: 24px; --held: 24%; }
+#app.sound #timeline:disabled { cursor: default; }
+#app.sound .row { margin-top: 4px; }
+#app.sound .pill[aria-pressed=true] { background: color-mix(in srgb, var(--accent-a) 18%, transparent); color: var(--ink); }
+#app.sound .pill[aria-pressed=true]:hover { background: color-mix(in srgb, var(--accent-a) 28%, transparent); }
+#app.sound .det-open { background: none; border-color: var(--line); color: var(--ink); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+#app.sound .det-open:hover { background: var(--raised); }
+/* Its texts open above the controls, and the card grows for them. They cover nothing, so
+   they stay while it plays, and the button that opened them closes them. */
+#app.sound .det-panel { --det-ink: var(--text); position: relative; order: -1; max-height: 300px; background: var(--raised);
+                        -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset 0 -1px 0 var(--line); transform: none; transition: none; }
+#app.sound .det-panel :is(.det-tab:not([aria-selected=true]), dt, .det-aside) { color: color-mix(in srgb, var(--det-ink) 72%, transparent); }
+#app.sound .det-open.det-hiding { opacity: 1; transform: none; pointer-events: auto; background: var(--raised); }
+#app.sound .det-open:focus-visible { outline-color: var(--accent-a); }
+:root[data-theme=light] #app.sound .det-panel { --det-done: #047857; --det-cut: #92560a; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) #app.sound .det-panel { --det-done: #047857; --det-cut: #92560a; }
+}
+
 #status { margin: 0; padding: 16px; color: var(--dim); }
 
 /* A narrow chat: less to read on each line. */
@@ -139,6 +171,22 @@ body.full #screen { flex: 1 1 auto; height: auto !important; }
 }
 @media (max-width: 420px) {
   #speeds { display: none; }
+}
+
+/* An audio's row holds the button of its texts too: the time always fits, the rest gives way. */
+#app.sound #time { flex: none; }
+#app.sound .det-open { flex: 0 1 auto; min-width: 34px; }
+@media (max-width: 699px) {
+  #app.sound :is(.rule, .pill span) { display: none; }
+  #app.sound .pill { padding: 6px 8px; }
+}
+@media (max-width: 640px) {
+  #app.sound #speeds { display: none; }
+}
+@media (max-width: 359px) {
+  #app.sound .row { gap: 2px; }
+  #app.sound #time { margin-left: 2px; }
+  #app.sound .pill { padding: 6px 4px; }
 }
 
 /* ===== The comparison ===================================================

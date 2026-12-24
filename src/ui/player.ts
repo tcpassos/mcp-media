@@ -11,15 +11,22 @@ export const INLINE_MAX_HEIGHT = 560;
 /** How long the pointer may rest on a playing video before the controls step aside. */
 const IDLE_MS = 2200;
 
-const VIDEO_TYPES: Record<string, string> = { mp4: "video/mp4", m4v: "video/mp4", webm: "video/webm", mov: "video/quicktime", ogv: "video/ogg", mkv: "video/x-matroska" };
+const TYPES: Record<string, string> = { flac: "audio/flac", mp3: "audio/mpeg", opus: "audio/ogg", ogg: "audio/ogg", wav: "audio/wav", m4a: "audio/mp4",
+  mp4: "video/mp4", m4v: "video/mp4", webm: "video/webm", mov: "video/quicktime", ogv: "video/ogg", mkv: "video/x-matroska" };
 
 /** The MIME type to name a download with, from the file's extension. */
-export function mimeOf(name: string): string {
+export function mimeOf(name: string, fallback = "video/mp4"): string {
   const extension = name.split(".").pop()?.toLowerCase() ?? "";
-  return VIDEO_TYPES[extension] ?? "video/mp4";
+  return TYPES[extension] ?? fallback;
 }
 
-/** The player: one video from the config of the tool that opened the page. */
+/** What the element plays: the whole file when it came with the result, else its address. */
+const sourceOf = (config: PlayerConfig | undefined): string => config?.full ?? config?.src ?? "";
+
+/**
+ * The player: one video, or one audio, from the config of the tool that opened the page.
+ * An audio takes the same element and controls, in a low card with no screen over them.
+ */
 export class Player implements View<PlayerConfig> {
   private config: PlayerConfig | undefined;
   private aspect = 16 / 9;
@@ -38,6 +45,9 @@ export class Player implements View<PlayerConfig> {
     private readonly dom: Dom,
   ) {
     this.details = new DetailsPanel(() => this.context.text, dom.screen);
+    // Ahead of the controls it opens over, in the order of the Tab key too.
+    const panel = dom.screen.querySelector(".det-panel");
+    if (panel) dom.controls.before(panel);
     dom.controls.querySelector(".row")?.append(this.details.button);
     this.wire();
   }
@@ -48,6 +58,10 @@ export class Player implements View<PlayerConfig> {
 
   private get t() {
     return this.context.text.t;
+  }
+
+  private get sound(): boolean {
+    return this.config?.kind === "audio";
   }
 
   private get host() {
@@ -77,7 +91,8 @@ export class Player implements View<PlayerConfig> {
     dom.next.innerHTML = icon("next");
     name(dom.next, dom.next.dataset["frames"] ? t("player.next_frame") : t("player.forward_second"));
     withLabel(dom.loop, "loop", t("player.loop"));
-    dom.timeline.setAttribute("aria-label", t("player.timeline"));
+    name(dom.loop, t("player.loop"));
+    dom.timeline.setAttribute("aria-label", t(this.sound ? "player.audio_timeline" : "player.timeline"));
     dom.volume.setAttribute("aria-label", t("player.volume"));
     dom.speeds.setAttribute("aria-label", t("player.speed"));
     dom.speeds.replaceChildren(...SPEEDS.map((speed) => {
@@ -98,9 +113,14 @@ export class Player implements View<PlayerConfig> {
 
   render(config: PlayerConfig): void {
     const { dom } = this;
-    const same = this.config?.src === config.src;
+    // One that failed is loaded again: its link may work now.
+    const same = !dom.video.error && this.config?.kind === config.kind && sourceOf(this.config) === sourceOf(config);
     this.config = config;
     dom.app.hidden = false;
+    dom.app.classList.toggle("sound", this.sound);
+    // The one before may have left the controls aside.
+    clearTimeout(this.idleTimer);
+    dom.screen.classList.remove("idle");
     this.details.set(config.details ? [{ details: config.details }] : []);
 
     dom.chips.replaceChildren(...config.chips.map((chip) => {
@@ -110,12 +130,16 @@ export class Player implements View<PlayerConfig> {
     }));
     dom.title.textContent = config.title ?? "";
     dom.subtitle.textContent = config.subtitle ?? "";
+    dom.title.title = config.title ?? "";
+    dom.subtitle.title = config.subtitle ?? "";
     dom.badge.textContent = (config.title ?? "").trim().charAt(0).toUpperCase();
     dom.badge.hidden = !config.title;
-    dom.open.href = config.src;
-    dom.open.hidden = false;
-    dom.download.hidden = !this.context.info?.downloadFile;
-    dom.expand.hidden = !this.context.info?.availableDisplayModes.includes("fullscreen");
+    // A file that came with the result has no address to open or to save from.
+    if (config.src) dom.open.href = config.src;
+    else dom.open.removeAttribute("href");
+    dom.open.hidden = !config.src;
+    dom.download.hidden = !config.src || !this.context.info?.downloadFile;
+    dom.expand.hidden = this.sound || !this.context.info?.availableDisplayModes.includes("fullscreen");
 
     if (config.width && config.height) this.aspect = config.width / config.height;
     const video = dom.video;
@@ -136,7 +160,7 @@ export class Player implements View<PlayerConfig> {
     }
     if (!same) {
       dom.message.hidden = true;
-      video.src = config.src;
+      video.src = sourceOf(config);
       video.load();
     }
     this.label();
@@ -170,9 +194,9 @@ export class Player implements View<PlayerConfig> {
     });
     dom.expand.addEventListener("click", () => void this.toggleFull());
     dom.open.addEventListener("click", (event) => {
-      if (!this.config) return;
+      const src = this.config?.src;
+      if (!src) return;
       event.preventDefault();
-      const src = this.config.src;
       if (this.context.info?.openLinks) {
         this.host.openLink(src).catch(() => this.note(this.t("common.link_failed")));
         return;
@@ -184,9 +208,9 @@ export class Player implements View<PlayerConfig> {
     });
     dom.download.addEventListener("click", () => {
       const config = this.config;
-      if (!config) return;
-      const name = fileName(config);
-      this.host.downloadFile(config.download ?? config.src, name, mimeOf(name)).catch(() => this.note(this.t("player.download_failed")));
+      if (!config?.src) return;
+      const name = fileName(config, config.kind);
+      this.host.downloadFile(config.download ?? config.src, name, mimeOf(name, this.sound ? "application/octet-stream" : undefined)).catch(() => this.note(this.t(this.sound ? "player.audio_download_failed" : "player.download_failed")));
     });
 
     dom.timeline.addEventListener("pointerdown", () => (this.seeking = true));
@@ -206,7 +230,7 @@ export class Player implements View<PlayerConfig> {
         this.layout();
       }
       // Without a poster, some browsers show nothing until the first frame is asked for.
-      if (!this.config?.poster && video.currentTime === 0) video.currentTime = 0.001;
+      if (!this.sound && !this.config?.poster && video.currentTime === 0) video.currentTime = 0.001;
       this.paintTime();
     });
     for (const event of ["timeupdate", "durationchange", "progress", "seeked"]) {
@@ -218,12 +242,12 @@ export class Player implements View<PlayerConfig> {
     video.addEventListener("play", () => this.tick());
     video.addEventListener("error", () => this.failed());
 
-    // The controls step aside while a video plays and the pointer rests.
+    // The controls step aside while a video plays and the pointer rests. An audio's cover nothing.
     const wake = () => {
       dom.screen.classList.remove("idle");
       clearTimeout(this.idleTimer);
       this.idleTimer = setTimeout(() => {
-        if (!video.paused && !dom.controls.contains(document.activeElement)) dom.screen.classList.add("idle");
+        if (!this.sound && !video.paused && !dom.controls.contains(document.activeElement)) dom.screen.classList.add("idle");
       }, IDLE_MS);
     };
     dom.screen.addEventListener("pointermove", wake);
@@ -231,7 +255,7 @@ export class Player implements View<PlayerConfig> {
     dom.screen.addEventListener("focusin", wake);
     dom.screen.addEventListener("pointerleave", (event) => {
       // A finger lifts with a pointerleave: the controls wait for their timer then.
-      if (event.pointerType === "mouse" && !video.paused) dom.screen.classList.add("idle");
+      if (!this.sound && event.pointerType === "mouse" && !video.paused) dom.screen.classList.add("idle");
     });
     video.addEventListener("pause", () => dom.screen.classList.remove("idle"));
 
@@ -344,22 +368,30 @@ export class Player implements View<PlayerConfig> {
   layout(): void {
     const { dom } = this;
     if (dom.app.hidden) return;
-    if (this.context.mode === "fullscreen") {
+    if (this.sound || this.context.mode === "fullscreen") {
       dom.screen.style.height = "";
     } else {
       const room = this.context.maxHeight ? this.context.maxHeight - dom.info.offsetHeight - 2 : Infinity;
       const height = videoHeight(dom.app.clientWidth, this.aspect, Math.min(INLINE_MAX_HEIGHT, room));
       dom.screen.style.height = `${height}px`;
     }
-    dom.screen.classList.toggle("small", dom.screen.clientHeight < 260);
+    dom.screen.classList.toggle("small", !this.sound && dom.screen.clientHeight < 260);
   }
 
   private failed(): void {
     const { dom, t } = this;
     const error = dom.video.error;
     if (!error || !this.config) return;
-    dom.messageText.textContent = t("player.failed");
-    dom.messageHint.textContent = error.code === MediaError.MEDIA_ERR_DECODE ? t("player.unsupported") : t("player.unreachable");
+    if (this.config.full && this.config.src && dom.video.src === this.config.full) {
+      // The chat may refuse a file inside the page and still load one from its address.
+      dom.video.src = this.config.src;
+      return;
+    }
+    const undecoded = error.code === MediaError.MEDIA_ERR_DECODE;
+    dom.messageText.textContent = t(this.sound ? "player.audio_failed" : "player.failed");
+    dom.messageHint.textContent = !this.config.src ? t("player.audio_not_here")
+      : this.sound ? t(undecoded ? "player.audio_unsupported" : "player.audio_unreachable")
+      : t(undecoded ? "player.unsupported" : "player.unreachable");
     dom.message.hidden = false;
     this.paintState();
   }
@@ -394,6 +426,10 @@ export class Player implements View<PlayerConfig> {
     const count = fps ? frameCount(duration, fps) : 0;
     // A real space, not only a margin, so a screen reader and a copy read "0:05 frame 1/162".
     dom.frames.textContent = fps && count ? ` ${this.t("player.frame_position", { n: frameAt(time, fps, count) + 1, total: count })}` : "";
+    // A screen reader says the time, not the slider's own steps.
+    const said = `${clock(time)} / ${clock(duration)}`;
+    if (dom.timeline.getAttribute("aria-valuetext") !== said) dom.timeline.setAttribute("aria-valuetext", said);
+    dom.timeline.disabled = this.sound && !duration;
     if (!this.seeking && duration) dom.timeline.value = String(Math.round((time / duration) * 1000));
     const played = duration ? (time / duration) * 100 : 0;
     let buffered = 0;
@@ -415,7 +451,7 @@ export class Player implements View<PlayerConfig> {
     dom.toggle.title = playing ? t("player.pause") : t("player.play");
     dom.bigPlay.innerHTML = icon("play");
     dom.bigPlay.setAttribute("aria-label", t("player.play"));
-    dom.bigPlay.hidden = !dom.message.hidden;
+    dom.bigPlay.hidden = this.sound || !dom.message.hidden;
     dom.loop.setAttribute("aria-pressed", String(video.loop));
     for (const button of dom.speeds.querySelectorAll("button")) {
       button.setAttribute("aria-pressed", String(Number(button.dataset["speed"]) === video.playbackRate));

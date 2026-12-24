@@ -1,7 +1,8 @@
 # mcp-media
 
 Media inside the chat: your MCP server sends a video, and the user watches it in the
-conversation, with a player made for looking closely at generated clips; it sends two
+conversation, with a player made for looking closely at generated clips; it sends an
+audio, and the user hears it there; it sends two
 to four pictures, and the user compares them side by side, with one zoom for all; or it
 sends one picture or a few, shown large or as a grid. Pictures can come by URL or, for a
 server on the user's computer, as bytes. It is an
@@ -30,6 +31,18 @@ stand-in chat around it, nothing to install.
 
 Text from your server is shown as text, never as HTML, and the page loads a video or a
 poster only from an `http` or `https` URL.
+
+## Play an audio
+
+`"kind": "audio"` plays a voice, a sound or a song with the same controls and keys, in a
+low card of the chat's own colours: no screen, no frames, and not looped unless your
+server says so. Its texts (`details`) open above the controls.
+
+Give it a URL or, for a server with no address the user's browser can reach, the whole
+file in the tool result (`full`, from `full_url`: a FLAC, MP3, Ogg or WAV of at most about
+6 MB). The latter plays where the chat program follows the content policy of MCP Apps,
+which allows media from `data:`; it cannot be downloaded or opened in a new tab from the
+page, so your tool's text should give the model the path.
 
 ## Compare pictures
 
@@ -256,6 +269,10 @@ Answer the tool with the config in `_meta["mcp-media"]`:
 | `download` | Where the same file is served to be saved. Default: `src`. See [Downloads](#downloads). |
 | `filename` | The name offered on download. Default: the last part of the URL's path. |
 
+An **audio** (`"kind": "audio"`) takes `src` or `full` (or both: `full` is what plays),
+and `title`, `subtitle`, `chips`, `loop` (default `false`), `download`, `filename` and
+`details`.
+
 ### The config of a comparison
 
 ```json
@@ -290,7 +307,7 @@ Answer the tool with the config in `_meta["mcp-media"]`:
 A **gallery** (`"kind": "gallery"`) takes the same `items` (1 to 24), `title`, `subtitle`
 and `background`, and no `mode`.
 
-[`schema/config.schema.json`](schema/config.schema.json) is the full description of all three.
+[`schema/config.schema.json`](schema/config.schema.json) is the full description of all four.
 
 **Where the config goes.** The page reads it from the result of the tool that opened
 it, under `"mcp-media"`, in this order: `_meta`, `structuredContent`, a JSON text

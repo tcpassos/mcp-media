@@ -19,7 +19,7 @@ const server = createServer((request, response) => {
   const name = new URL(request.url, "http://x").pathname.slice(1);
   let body;
   try {
-    if (!/^[a-z]+\.(webm|png)$/.test(name)) throw new Error("no");
+    if (!/^[a-z]+\.(webm|png|flac)$/.test(name)) throw new Error("no");
     body = readFileSync(new URL(`../fixtures/${name}`, import.meta.url));
   } catch {
     response.writeHead(404).end();
@@ -30,14 +30,15 @@ const server = createServer((request, response) => {
     response.end(body);
     return;
   }
+  const type = name.endsWith(".flac") ? "audio/flac" : "video/webm";
   const range = /bytes=(\d+)-(\d*)/.exec(request.headers.range ?? "");
   if (range) {
     const start = Number(range[1]);
     const end = range[2] ? Number(range[2]) : body.length - 1;
-    response.writeHead(206, { "Content-Type": "video/webm", "Accept-Ranges": "bytes", "Content-Range": `bytes ${start}-${end}/${body.length}`, "Content-Length": end - start + 1 });
+    response.writeHead(206, { "Content-Type": type, "Accept-Ranges": "bytes", "Content-Range": `bytes ${start}-${end}/${body.length}`, "Content-Length": end - start + 1 });
     response.end(body.subarray(start, end + 1));
   } else {
-    response.writeHead(200, { "Content-Type": "video/webm", "Accept-Ranges": "bytes", "Content-Length": body.length });
+    response.writeHead(200, { "Content-Type": type, "Accept-Ranges": "bytes", "Content-Length": body.length });
     response.end(body);
   }
 });
@@ -258,6 +259,133 @@ await scenario("words only, or an error after a video, take the page's place", {
   assert.equal(await app.locator("#app").isHidden(), true);
   const last = (await page.evaluate(() => window.sizes)).at(-1);
   assert.ok(last.height < 120, `size ${JSON.stringify(last)}`);
+});
+
+// ----- An audio -----
+
+const audio = (extra = {}) => ({ version: 1, kind: "audio", src: `${ORIGIN}/tone.flac`, title: "VoxCPM2, speak", subtitle: "seed 3", ...extra });
+const FULL = `data:audio/flac;base64,${readFileSync(new URL("../fixtures/tone.flac", import.meta.url)).toString("base64")}`;
+/** The policy MCP Apps gives a page that names no origin. */
+const APPS_CSP = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data:; connect-src 'none'";
+const heard = (app) => app.locator("#total").filter({ hasText: "0:02" }).waitFor();
+
+await scenario("plays an audio in a low card, unlooped and with sound", {
+  capabilities: { openLinks: {}, downloadFile: {} }, modes: ["inline", "fullscreen"], toolResult: result(audio({ details: [{ title: "Text", text: "Good morning.\n".repeat(40) }] })),
+}, async ({ page, app }) => {
+  await heard(app);
+  assert.deepEqual([await app.locator("#big-play").isVisible(), await app.locator("#expand").isVisible(), await app.locator("#sound").isVisible()], [false, false, true]);
+  let now = await state(app);
+  assert.deepEqual([now.loop, now.muted], [false, false]);
+  const low = await app.locator("#app").boundingBox();
+  assert.ok(low.height < 200, `card ${low.height}`);
+  await app.locator("#toggle").click();
+  await app.locator("#screen.playing").waitFor();
+  await page.waitForTimeout(400);
+  assert.ok((await state(app)).time > 0.1, "it plays");
+  await app.locator("#screen:not(.playing)").waitFor(); // to its end, once
+  await app.locator("#title").click();
+  await app.locator("body").press("ArrowLeft");
+  now = await state(app);
+  assert.ok(Math.abs(now.time - 1) < 0.1, `a second back: ${now.time}`);
+  // Its texts take room of their own: the controls stay in sight, and the frame grows.
+  await app.locator(".det-open").click();
+  await app.locator("#app .det-panel.on").waitFor();
+  await page.waitForTimeout(500);
+  const panel = await app.locator("#app .det-panel").boundingBox();
+  const controls = await app.locator("#controls").boundingBox();
+  assert.ok(panel.height > 150 && panel.y + panel.height <= controls.y + 1, `panel ${JSON.stringify(panel)}, controls ${controls.y}`);
+  assert.ok((await page.evaluate(() => window.sizes)).at(-1).height > low.height + 150, "the frame grows");
+  await app.locator("#app .det-panel").getByRole("button", { name: "Close" }).click();
+  await page.waitForTimeout(500);
+  assert.ok((await page.evaluate(() => window.sizes)).at(-1).height < 200, "and shrinks back");
+  await app.locator("#download").click();
+  await page.waitForFunction(() => window.calls.some((c) => c.method === "ui/download-file"));
+  assert.equal((await calls(page, "ui/download-file"))[0].contents[0].mimeType, "audio/flac");
+});
+
+await scenario("plays an audio that came with the result, under the policy of MCP Apps", {
+  sandbox: true, csp: APPS_CSP, capabilities: { openLinks: {}, downloadFile: {} }, toolResult: result(audio({ src: undefined, full: FULL })),
+}, async ({ app }) => {
+  await heard(app);
+  await app.locator("#toggle").click();
+  await app.locator("#screen.playing").waitFor();
+  assert.deepEqual([await app.locator("#open").isVisible(), await app.locator("#download").isVisible()], [false, false]);
+});
+
+await scenario("an audio the chat's policy blocks says so, with no link to follow", {
+  sandbox: true, csp: "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'", toolResult: result(audio({ src: undefined, full: FULL })),
+}, async ({ app }) => {
+  await app.locator("#message").waitFor();
+  assert.match(await app.locator("#message-hint").textContent(), /Ask the assistant where the file is/);
+  assert.equal(await app.locator("#controls").isVisible(), false);
+});
+
+await scenario("an audio's texts stay open while it plays, and the button closes them", {
+  toolResult: result(audio({ details: [{ title: "Text", text: "Good morning." }] })),
+}, async ({ app }) => {
+  await heard(app);
+  const button = app.locator("#app .det-open");
+  await button.click();
+  const toggle = await app.locator("#toggle").boundingBox();
+  await app.locator("#toggle").click({ delay: 300 }); // a slow press: nothing may move from under it
+  await app.locator("#screen.playing").waitFor();
+  assert.equal((await app.locator("#toggle").boundingBox()).y, toggle.y);
+  assert.equal(await app.locator("#app .det-panel").isVisible(), true);
+  await button.click();
+  assert.equal(await app.locator("#app .det-panel").isVisible(), false);
+});
+
+await scenario("an audio's controls fit at any width", {
+  context: { locale: "pt-BR" }, toolResult: result(audio({ details: [{ title: "Texto", text: "Bom dia." }, { title: "Parâmetros", text: "1" }] })),
+}, async ({ page, app }) => {
+  await heard(app);
+  await app.locator("#audio").evaluate((audio) => audio.classList.add("open"));
+  for (let width = 320; width <= 800; width += 20) {
+    await page.evaluate((w) => { document.getElementById("app").style.width = `${w}px`; }, width);
+    await app.locator("#audio").evaluate(() => new Promise((r) => setTimeout(r, 30)));
+    const over = await app.locator("#controls .row").evaluate((row) => {
+      const time = row.querySelector("#time");
+      return [row.scrollWidth - row.clientWidth, time.scrollWidth - time.clientWidth];
+    });
+    assert.ok(over.every((n) => n <= 0), `${width}: ${over}`);
+  }
+});
+
+await scenario("an audio that did not load keeps its texts, and is asked for again", {
+  toolResult: result(audio({ src: `${ORIGIN}/gone.flac`, details: [{ title: "Text", text: "Good morning." }] })),
+}, async ({ page, app }) => {
+  await app.locator("#message").waitFor();
+  assert.equal(await app.locator("#toggle").isVisible(), false);
+  await app.locator("#app .det-open").click();
+  assert.equal(await app.locator("#app .det-text").textContent(), "Good morning.");
+  let asked = 0;
+  page.on("request", (request) => { if (request.url().endsWith("/gone.flac")) asked++; });
+  await page.evaluate((r) => window.sendResult(r), result(audio({ src: `${ORIGIN}/gone.flac` })));
+  await page.waitForTimeout(300);
+  assert.ok(asked > 0, "the link is tried again");
+});
+
+await scenario("an audio the page cannot hold is loaded from its address", {
+  toolResult: result(audio({ full: "data:audio/flac;base64,AAAA" })),
+}, async ({ app }) => {
+  await heard(app);
+  assert.equal(await app.locator("#message").isVisible(), false);
+});
+
+await scenario("a video after an audio has its screen back", { toolResult: result(audio()) }, async ({ page, app }) => {
+  await heard(app);
+  await page.evaluate((r) => window.sendResult(r), result(config()));
+  await ready(app);
+  assert.equal(await app.locator("#big-play").isVisible(), true);
+  assert.ok((await app.locator("#screen").boundingBox()).height > 300);
+  assert.equal((await state(app)).loop, true);
+  // And an audio after a video whose controls had stepped aside shows its own.
+  await app.locator("#screen").evaluate((screen) => screen.classList.add("idle"));
+  await page.evaluate((r) => window.sendResult(r), result(audio()));
+  await heard(app);
+  await app.locator("#screen:not(.idle)").waitFor();
+  const { muted, loop } = await state(app);
+  assert.deepEqual([muted, loop], [false, false]);
 });
 
 // ----- The comparison -----

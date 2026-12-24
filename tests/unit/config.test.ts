@@ -32,7 +32,7 @@ describe("parseConfig", () => {
 
   it("refuses another version or kind, and bad numbers", () => {
     expect(() => parseConfig({ ...base, version: 2 })).toThrow(/version 1/);
-    expect(() => parseConfig({ ...base, kind: "audio" })).toThrow(/older/);
+    expect(() => parseConfig({ ...base, kind: "model" })).toThrow(/older/);
     expect(() => parseConfig({ ...base, fps: 0 })).toThrow(ConfigError);
     expect(() => parseConfig({ ...base, chips: "a" })).toThrow(ConfigError);
   });
@@ -215,5 +215,23 @@ describe("details", () => {
     const many = Array.from({ length: DETAIL_FIELDS_MAX + 5 }, (_, n) => ({ label: "n", value: String(n) }));
     const cut = parseMedia(image([{ fields: many }]));
     expect(cut.kind === "gallery" && cut.items[0]!.details![0]!.fields!.length).toBe(DETAIL_FIELDS_MAX);
+  });
+});
+
+describe("an audio", () => {
+  const FULL = "data:audio/flac;base64,ZkxhQw==";
+  it("has sound, no loop, and neither frames nor a shape", () => {
+    expect(parseConfig({ version: 1, kind: "audio", src: "https://a.example/v.flac", fps: 16, width: 2, height: 2, poster: "https://a.example/p.png" }))
+      .toEqual({ version: 1, kind: "audio", src: "https://a.example/v.flac", chips: [], audio: true, loop: false });
+  });
+  it("comes whole in place of an address, and then has nothing to download", () => {
+    const config = parseConfig({ version: 1, kind: "audio", full: FULL, download: "https://a.example/v.flac" });
+    expect([config.full, config.src, config.download]).toEqual([FULL, undefined, undefined]);
+  });
+  it("takes no other data: URL", () => {
+    for (const full of ["data:text/html;base64,ZkxhQw==", "data:audio/flac;codecs=x;base64,ZkxhQw==", "data:audio/flac,abc", `${FULL}"`, "javascript:1"]) {
+      expect(() => parseConfig({ version: 1, kind: "audio", full })).toThrow("src or full");
+    }
+    expect(() => parseConfig({ version: 1, kind: "video", src: FULL })).toThrow("http or https");
   });
 });
