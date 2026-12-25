@@ -13,6 +13,8 @@ const IDLE_MS = 2500;
 /** Past this many screen pixels for one pixel of the picture, pixels are shown hard. */
 const HARD_PIXELS = 3;
 const MOST_ZOOM = 16;
+/** Two pictures open side by side when each keeps this much of the width the slider would give it. */
+const SIDE_KEEPS = 0.85;
 /** The gap between pictures side by side or in a grid. */
 const GAP = 2;
 
@@ -88,6 +90,8 @@ export class Compare implements View<CompareConfig> {
   private aspect = 1;
   private mixed = false;
   private mode: CompareMode = "slider";
+  /** The config gave no mode: the page still has to choose, once it knows the pictures' shape. */
+  private choosing = false;
   /** The two pictures on the slider; none in the grid. */
   private pair: [number, number] | null = null;
   private fromGrid = false;
@@ -148,7 +152,9 @@ export class Compare implements View<CompareConfig> {
     this.items = config.items.map((item, index) => this.item(item, index));
     this.measure();
     // The slider lays one picture over the other: pictures of different shapes go side by side.
-    this.mode = this.mixed && config.mode === "slider" ? "side" : config.mode;
+    this.mode = this.mixed && config.mode === "slider" ? "side" : (config.mode ?? "slider");
+    this.choosing = config.mode === undefined;
+    this.choose();
     this.pair = this.items.length === 2 ? [0, 1] : null;
     this.fromGrid = false;
     this.picked = this.solo = null;
@@ -179,7 +185,8 @@ export class Compare implements View<CompareConfig> {
         const wasMixed = this.mixed;
         this.measure();
         if (this.mixed && !wasMixed && this.mode === "slider") this.mode = "side";
-        if (this.mixed !== wasMixed) {
+        const chose = this.choose();
+        if (chose || this.mixed !== wasMixed) {
           this.draw();
           return;
         }
@@ -210,6 +217,35 @@ export class Compare implements View<CompareConfig> {
     const shapes = this.items.flatMap((item) => (item.shape ? [item.shape] : []));
     this.aspect = shapes.length ? Math.max(...shapes) : 1;
     this.mixed = shapes.length > 1 && Math.max(...shapes) / Math.min(...shapes) > 1.02;
+  }
+
+  /**
+   * The mode two pictures open in when the config leaves it to the page: side by side
+   * where both show whole at about the slider's size, as tall ones do in a wide chat.
+   * Chosen once, so a chat that changes width does not switch it, and only when the room
+   * is known: not before the handshake, in fullscreen or in a frame not shown yet. True
+   * when it chose.
+   */
+  private choose(): boolean {
+    if (!this.choosing || this.items.some((item) => !item.shape)) return false;
+    const room = document.documentElement.clientWidth;
+    if (!room || !this.context.info || this.context.mode === "fullscreen") return false;
+    this.choosing = false;
+    const most = this.tallest * this.aspect;
+    const alone = Math.min(room, most);
+    const beside = Math.min((room - GAP) / 2, most);
+    this.mode = this.mixed || beside >= alone * SIDE_KEEPS ? "side" : "slider";
+    return true;
+  }
+
+  /** The most the pictures' area may measure from top to bottom, inline. */
+  private get tallest(): number {
+    const most = this.context.maxHeight;
+    return Math.max(160, Math.min(INLINE_MAX_HEIGHT, most ? most - this.infoHeight - 2 : Infinity));
+  }
+
+  private get infoHeight(): number {
+    return this.info.offsetHeight || 62;
   }
 
   /** Moves focus onto the pictures and says what is shown, for whoever opened them from elsewhere. */
@@ -508,15 +544,16 @@ export class Compare implements View<CompareConfig> {
 
   layout(): void {
     if (this.root.hidden || !this.config) return;
+    if (this.choose()) {
+      this.draw(); // which lays out what was chosen
+      return;
+    }
     const count = this.shown.length;
     const columns = this.stacked || count === 1 ? 1 : 2;
     const rows = count > 2 ? 2 : 1;
     const room = document.documentElement.clientWidth;
     const full = this.context.mode === "fullscreen";
-    const infoHeight = this.info.offsetHeight || 62;
-    const tallest = full
-      ? window.innerHeight - infoHeight - 2
-      : Math.max(160, Math.min(INLINE_MAX_HEIGHT, this.context.maxHeight ? this.context.maxHeight - infoHeight - 2 : Infinity));
+    const tallest = full ? window.innerHeight - this.infoHeight - 2 : this.tallest;
     let width = room;
     let height = ((room - (columns - 1) * GAP) / columns / this.aspect) * rows + (rows - 1) * GAP;
     if (height > tallest) {
@@ -645,6 +682,7 @@ export class Compare implements View<CompareConfig> {
     const pu = (x - before.left) / before.width;
     const pv = (y - before.top) / before.height;
     this.zoom = Math.min(MOST_ZOOM, Math.max(1, this.zoom * factor));
+    this.choosing = false; // the user is at work on this view
     const after = this.place(cell);
     this.u = (cell.clientWidth / 2 - (x - pu * after.width)) / after.width;
     this.v = (cell.clientHeight / 2 - (y - pv * after.height)) / after.height;
@@ -663,6 +701,7 @@ export class Compare implements View<CompareConfig> {
     const x0 = Math.max(0, box.left);
     const x1 = Math.min(cell.clientWidth, box.left + box.width);
     this.split = Math.min(1, Math.max(0, (clientX - cell.getBoundingClientRect().left - x0) / Math.max(1, x1 - x0)));
+    this.choosing = false; // the user is at work on this view
     this.layout();
   }
 
@@ -670,6 +709,7 @@ export class Compare implements View<CompareConfig> {
 
   private setView(mode: CompareMode): void {
     this.mode = mode;
+    this.choosing = false;
     this.swapped = 0;
     this.draw();
     if (mode === "blink") this.say(this.t("compare.swap_hint"));

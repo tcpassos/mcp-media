@@ -50,8 +50,9 @@ The same page compares two to four pictures: an upscale against its original, an
 against the picture before it, seeds, models, LoRA strengths, a cut-out. Give the config
 `"kind": "compare"` (see [below](#the-config-of-a-comparison)).
 
-- Two pictures open with a slider: one over the other, and a bar to drag. Side by side,
-  and Swap (one at a time, swapped with a click or `Space`), are a click away.
+- Two pictures open side by side where that shows them about as large, as tall ones in a
+  wide chat, and otherwise with a slider: one over the other, and a bar to drag. The other
+  view, and Swap (one at a time, swapped with a click or `Space`), are a click away.
 - Three or four open in a grid. Selecting two opens them on the slider.
 - One zoom and one centre for every picture, so the same spot is seen in each: `Ctrl`
   (or `⌘`) and the wheel, a pinch, the buttons, `+` and `-`. The wheel alone scrolls the
@@ -301,7 +302,7 @@ and `title`, `subtitle`, `chips`, `loop` (default `false`), `download`, `filenam
 | `items[].download` | Where the file of `src` is served to be saved. Default: `src`. See [Downloads](#downloads). |
 | `items[].filename` | The name offered on download. |
 | `title`, `subtitle` | Under the pictures. |
-| `mode` | How it opens. Two pictures: `slider` (default), `side` or `blink`. Three or four: `grid`. |
+| `mode` | How it opens. Two pictures: `slider`, `side` or `blink`. Three or four: `grid`. Without a mode, two pictures open side by side where that shows them about as large as the slider would, and otherwise on the slider. |
 | `background` | What shows through transparent parts: `checker` (default), `dark` or `light`. |
 
 A **gallery** (`"kind": "gallery"`) takes the same `items` (1 to 24), `title`, `subtitle`

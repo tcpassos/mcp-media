@@ -14,12 +14,13 @@
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) { --own-panel: #ffffff; --own-text: #1c1d21; }
 }
-:root[data-theme=light] body { color-scheme: light; }
-:root[data-theme=dark] body { color-scheme: dark; }
+/* On the root, as the MCP Apps SDK does: a browser paints a frame opaque when the root's
+   colour scheme is not the one of the frame's element, which chat programs give their
+   theme. On body alone, the root would follow the system instead of the chat. */
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; background: transparent; }
-/* The text colour is worked out on body, where the theme's colour-scheme is set, so a
-   chat colour written with light-dark() follows the chat and not the system. */
 body { color: var(--text); }
 [hidden] { display: none !important; }
 button, a { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: none; }
@@ -199,7 +200,7 @@ body.full .cmp { border: 0; height: 100vh; display: flex; flex-direction: column
 .cmp-screen { position: relative; background: var(--screen); color: #fff; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: pan-y; }
 .cmp-screen.zoomed { touch-action: none; cursor: grab; }
 .cmp-screen.dragging { cursor: grabbing; }
-.cmp-cells { position: absolute; inset: 0; display: grid; gap: 2px; }
+.cmp-cells { position: absolute; inset: 0; display: grid; gap: 2px; background: #ffffff2e; }
 .cmp-cell { position: relative; overflow: hidden; background: var(--screen); }
 /* Focus on the pictures, from the keyboard: a ring inside the edge, over the pictures and under the controls. */
 .cmp-screen:focus { outline: none; }
@@ -221,12 +222,12 @@ body.full .cmp { border: 0; height: 100vh; display: flex; flex-direction: column
 
 /* The labels: the player's chips, with the number the user answers with in the chat. */
 .cmp-tag { position: absolute; display: flex; align-items: center; gap: 7px; padding: 3px 11px 3px 4px; border-radius: 999px;
-           background: #0000006b; border: 1px solid #ffffff24; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+           background: #000000a6; border: 1px solid #ffffff24; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
            font-size: 13px; white-space: nowrap; pointer-events: none; z-index: 4; overflow: hidden; }
 .cmp-n { width: 22px; height: 22px; border-radius: 50%; background: #fff; color: #111; display: grid; place-items: center;
          font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; flex: none; }
 .cmp-label { overflow: hidden; text-overflow: ellipsis; }
-.cmp-meta { color: #ffffffa6; overflow: hidden; text-overflow: ellipsis; }
+.cmp-meta { color: #ffffffd9; overflow: hidden; text-overflow: ellipsis; }
 .cmp-tag:not(:has(.cmp-label, .cmp-meta)) { padding-right: 4px; }
 
 .cmp-handle { position: absolute; top: 0; bottom: 0; width: 44px; margin-left: -22px; cursor: ew-resize; z-index: 5; touch-action: none; outline: none; }
@@ -258,7 +259,7 @@ body.full .cmp { border: 0; height: 100vh; display: flex; flex-direction: column
 .cmp-icon { width: 30px; height: 30px; border-radius: 7px; display: grid; place-items: center; }
 .cmp-icon:hover { background: #ffffff1f; }
 .cmp-icon .cmp-text { display: none; }
-.cmp-scale { min-width: 48px; text-align: center; font-size: 13px; font-variant-numeric: tabular-nums; color: #ffffffa6; }
+.cmp-scale { min-width: 48px; text-align: center; font-size: 13px; font-variant-numeric: tabular-nums; color: #ffffffd9; }
 .cmp-real { padding: 0 10px; height: 30px; border-radius: 7px; font-size: 13px; color: #111; background: #fff; font-weight: 600; margin-left: 4px; }
 .cmp-real:hover { background: #e6e6ea; }
 .cmp-hint { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); padding: 7px 14px; border-radius: 999px; font-size: 13px;

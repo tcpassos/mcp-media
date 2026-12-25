@@ -49,7 +49,7 @@ describe("parseConfig", () => {
 describe("parseConfig, a comparison", () => {
   it("fills what has a default", () => {
     expect(parseCompare(compare())).toEqual({
-      version: 1, kind: "compare", mode: "slider", background: "checker",
+      version: 1, kind: "compare", background: "checker",
       items: [{ kind: "image", ...picture(1) }, { kind: "image", ...picture(2) }],
     });
     expect(parseCompare(compare(3)).mode).toBe("grid");
@@ -70,8 +70,9 @@ describe("parseConfig, a comparison", () => {
   it("shows the first four, and falls back from a mode that cannot show them", () => {
     expect(parseCompare(compare(6)).items).toHaveLength(4);
     expect(parseCompare(compare(4, { mode: "slider" })).mode).toBe("grid");
-    expect(parseCompare(compare(2, { mode: "grid" })).mode).toBe("slider");
-    expect(parseCompare(compare(2, { mode: "zoom", background: "pink" }))).toMatchObject({ mode: "slider", background: "checker" });
+    expect(parseCompare(compare(2, { mode: "grid" })).mode).toBeUndefined();
+    const odd = parseCompare(compare(2, { mode: "zoom", background: "pink" }));
+    expect([odd.mode, odd.background]).toEqual([undefined, "checker"]);
   });
 
   it("refuses too few pictures, other kinds and bad links", () => {

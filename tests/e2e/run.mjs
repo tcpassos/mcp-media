@@ -404,6 +404,20 @@ const waitLoaded = async (app, count = 2) => {
 };
 const OWUI_CSP = `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src ${"http://127.0.0.1:*"}`;
 
+// Whatever the system prefers, the chat's theme decides, or the browser paints the frame opaque.
+for (const [theme, system] of [["light", "dark"], ["dark", "light"]]) {
+  await scenario(`a ${theme} chat on a ${system} system shows beside a card narrower than the frame`, {
+    sandbox: true, csp: OWUI_CSP, scheme: theme, context: { theme }, toolResult: result(pictures()),
+  }, async ({ page, app }) => {
+    await page.emulateMedia({ colorScheme: system });
+    await app.locator(".cmp-handle").waitFor();
+    await app.locator(`html[data-theme=${theme}]`).waitFor();
+    assert.ok((await app.locator("#compare").boundingBox()).x > 20, "there is room beside the card");
+    const pixel = (x) => page.screenshot({ clip: { x, y: 200, width: 1, height: 1 } });
+    assert.ok((await pixel(5)).equals(await pixel(900)), "the chat's own background, inside the frame as outside it");
+  });
+}
+
 await scenario("compares two pictures with a slider, narrowing to them", { sandbox: true, csp: OWUI_CSP, toolResult: result(pictures()) }, async ({ page, app }) => {
   await waitLoaded(app);
   assert.equal(await app.locator("#app").isHidden(), true, "the player stays hidden");
@@ -429,10 +443,35 @@ await scenario("compares two pictures with a slider, narrowing to them", { sandb
   assert.equal(await app.locator("#compare .cmp-act .ghost").count(), 0);
 });
 
+// Two pictures with no mode in the config: the page chooses how they open, once.
+const tall = (sized) => pictures({ items: ["Before", "After"].map((label) => ({ src: `${ORIGIN}/tall.png`, label, ...(sized ? { width: 70, height: 90 } : {}) })) });
+const pressed = (app) => app.locator("#compare .cmp-modes button[aria-pressed=true]").textContent();
+for (const sized of [true, false]) {
+  await scenario(`tall pictures ${sized ? "with" : "without"} a size open side by side, filling a wide chat`, { width: 860, toolResult: result(tall(sized)) }, async ({ page, app }) => {
+    await waitLoaded(app);
+    await app.locator("#compare .cmp-modes button[aria-pressed=true]", { hasText: "Side by side" }).waitFor();
+    assert.ok((await app.locator("#compare").boundingBox()).width > 855, "the card fills the frame");
+    // The chat gets narrower: the view stays the one the user is looking at.
+    await page.locator("#app").evaluate((frame) => { frame.style.width = "400px"; });
+    await page.waitForTimeout(200);
+    assert.equal(await pressed(app), "Side by side");
+    await app.locator("#compare .cmp-modes button").first().click();
+    await app.locator("#compare .cmp-handle").waitFor();
+  });
+}
+
+for (const [where, options] of [["in a narrow chat", { width: 400, toolResult: result(tall(true)) }],
+  ["when the server asks for it", { width: 860, toolResult: result({ ...tall(true), mode: "slider" }) }]]) {
+  await scenario(`tall pictures open on the slider ${where}`, options, async ({ app }) => {
+    await waitLoaded(app);
+    await app.locator("#compare .cmp-handle").waitFor();
+  });
+}
+
 await scenario("keeps the controls whole beside tall pictures", { toolResult: result(pictures({ items: [
   { src: `${ORIGIN}/small.png`, label: "A", width: 40, height: 160 },
   { src: `${ORIGIN}/large.png`, label: "B", width: 40, height: 160 },
-] })) }, async ({ app }) => {
+], mode: "slider" })) }, async ({ app }) => {
   await waitLoaded(app);
   const card = await app.locator("#compare").boundingBox();
   assert.ok(card.width >= 419, `card ${card.width}`);

@@ -73,10 +73,11 @@ def test_a_comparison_has_what_was_given_and_its_defaults():
               mcp_media.compare_image("https://pod.example/b.png", "Upscale 2x", filename="b.png")]
     config = mcp_media.compare_config(images, title="Upscale", subtitle="4x")
     assert config == {
-        "version": 1, "kind": "compare", "mode": "slider", "title": "Upscale", "subtitle": "4x", "items": [
+        "version": 1, "kind": "compare", "title": "Upscale", "subtitle": "4x", "items": [
             {"kind": "image", "src": "https://pod.example/a.png", "label": "Original", "meta": "320 × 320",
              "width": 320, "height": 320},
             {"kind": "image", "src": "https://pod.example/b.png", "label": "Upscale 2x", "filename": "b.png"}]}
+    assert mcp_media.compare_config(images, mode="slider")["mode"] == "slider"
     four = [mcp_media.compare_image(f"https://pod.example/{n}.png") for n in range(4)]
     assert mcp_media.compare_config(four, background="light")["mode"] == "grid"
     assert mcp_media.compare_config(four, background="light")["background"] == "light"

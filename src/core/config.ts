@@ -132,8 +132,8 @@ export interface CompareConfig {
   readonly title?: string;
   readonly subtitle?: string;
   readonly items: readonly CompareImage[];
-  /** Two pictures open in `mode` (`slider` by default); three or four open in a grid. */
-  readonly mode: CompareMode;
+  /** How it opens. Three or four pictures open in a grid; for two, without a mode, the page chooses. */
+  readonly mode?: CompareMode;
   readonly background: Background;
 }
 
@@ -467,10 +467,11 @@ function parseCompare(value: Record<string, unknown>): CompareConfig {
     version: 1,
     kind: "compare",
     items,
-    // A mode that cannot show this many pictures falls back, rather than refusing them.
-    mode: fits(asked) ? asked : items.length === 2 ? "slider" : "grid",
     background: BACKGROUNDS.includes(background as Background) ? (background as Background) : "checker",
   };
+  // A mode that cannot show this many pictures falls back, rather than refusing them.
+  if (fits(asked)) config.mode = asked;
+  else if (items.length > 2) config.mode = "grid";
   const title = text(value["title"], "title");
   if (title) config.title = title;
   const subtitle = text(value["subtitle"], "subtitle");
