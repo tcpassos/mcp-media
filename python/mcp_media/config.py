@@ -445,9 +445,11 @@ def compare_config(
     `compare_image`: one zoom and one centre for all of them, so the same spot is seen
     in each.
 
-    `mode` is how it opens: `slider` (one picture over the other, with a bar to drag;
-    the default for two), `side` (side by side), `blink` (one at a time, swapped with a
-    click) or `grid` (the default, and the only one, for three or four). `background`
+    `mode` is how it opens: `slider` (one picture over the other, with a bar to drag),
+    `side` (side by side), `blink` (one at a time, swapped with a click) or `grid` (the
+    only one for three or four). Without it, two pictures open side by side where that
+    shows them about as large as the slider would, as tall ones in a wide chat, and
+    otherwise on the slider. `background`
     is what shows through transparent parts: `checker` (default), `dark` or `light`.
 
     The page only shows the pictures. Which one the user keeps, they say in the chat;
@@ -459,15 +461,17 @@ def compare_config(
         if not isinstance(image, dict) or image.get("kind") != "image":
             raise ValueError(f"images[{index}] must come from compare_image")
     count = len(images)
-    if mode is None:
-        mode = "slider" if count == 2 else "grid"
-    if mode not in COMPARE_MODES:
+    if mode is None and count > 2:
+        mode = "grid"
+    if mode is not None and mode not in COMPARE_MODES:
         raise ValueError(f"mode must be one of {', '.join(COMPARE_MODES)}")
     if (mode == "grid") != (count > 2):
         raise ValueError("two pictures open in slider, side or blink; three or four in grid")
     if background not in BACKGROUNDS:
         raise ValueError(f"background must be one of {', '.join(BACKGROUNDS)}")
-    config: dict[str, Any] = {"version": 1, "kind": "compare", "items": [dict(image) for image in images], "mode": mode}
+    config: dict[str, Any] = {"version": 1, "kind": "compare", "items": [dict(image) for image in images]}
+    if mode is not None:
+        config["mode"] = mode
     if background != "checker":
         config["background"] = background
     for key, value in (("title", title), ("subtitle", subtitle)):

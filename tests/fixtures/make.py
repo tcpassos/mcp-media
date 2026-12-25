@@ -1,6 +1,6 @@
 # Run with: python tests/fixtures/make.py tests/fixtures   (needs av and pillow)
 """Builds the e2e fixtures: two videos of 2 s at 16 fps (32 frames), each frame a different shade, frame number as
-bars; an audio of 2 s; and three pictures to compare, one twice the size of another and one with a transparent background."""
+bars; an audio of 2 s; and pictures to compare, one twice the size of another, one with a transparent background, one wide and one tall."""
 import sys
 import av
 from PIL import Image, ImageDraw
@@ -52,3 +52,4 @@ picture(sys.argv[1] + "/small.png", 80)
 picture(sys.argv[1] + "/large.png", 160)
 picture(sys.argv[1] + "/cut.png", 160, alpha=True)
 picture(sys.argv[1] + "/wide.png", 320, height=90)
+picture(sys.argv[1] + "/tall.png", 70, height=90)

@@ -673,7 +673,7 @@
             "blink",
             "grid"
           ],
-          "description": "How it opens. Two pictures: slider (default), side or blink. Three or four: grid. A mode that cannot show the pictures falls back to the default."
+          "description": "How it opens. Two pictures: slider, side or blink. Three or four: grid. Without a mode, two pictures open side by side where that shows them about as large as the slider would, and otherwise on the slider. A mode that cannot show the pictures counts as none."
         },
         "background": {
           "enum": [
