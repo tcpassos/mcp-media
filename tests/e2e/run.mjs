@@ -443,6 +443,61 @@ await scenario("compares two pictures with a slider, narrowing to them", { sandb
   assert.equal(await app.locator("#compare .cmp-act .ghost").count(), 0);
 });
 
+await scenario("a comparison fills the window, and comes back by its button and by Escape", {
+  capabilities: { openLinks: {}, downloadFile: {} }, modes: ["inline", "fullscreen"], toolResult: result(pictures()),
+}, async ({ page, app }) => {
+  await waitLoaded(app);
+  const before = await app.locator("#compare").boundingBox();
+  const button = app.locator("#compare .cmp-full");
+  await button.focus();
+  await page.keyboard.press("Enter");
+  await app.locator("body.full").waitFor();
+  assert.ok((await app.locator("#compare .cmp-screen").boundingBox()).height > 700, "the pictures use the window");
+  assert.equal(await button.getAttribute("aria-label"), "Leave full window");
+  assert.equal(await button.evaluate((b) => b === document.activeElement), true, "focus stays on the button");
+  await page.keyboard.press("Enter");
+  await app.locator("body:not(.full)").waitFor();
+  assert.deepEqual(await app.locator("#compare").boundingBox(), before, "back to its size");
+  await button.click();
+  await app.locator("body.full").waitFor();
+  await page.keyboard.press("Escape");
+  await app.locator("body:not(.full)").waitFor();
+  assert.deepEqual(await calls(page, "ui/request-display-mode"), ["fullscreen", "inline", "fullscreen", "inline"].map((mode) => ({ mode })));
+});
+
+await scenario("a grid fills the window too, and a pair opened there leads back to it", {
+  modes: ["inline", "fullscreen"], width: 360, toolResult: result(pictures({ items: [...pictures().items, { src: `${ORIGIN}/wide.png`, label: "Wide" }] })),
+}, async ({ app }) => {
+  await waitLoaded(app, 3);
+  const button = app.locator("#compare .cmp-full");
+  const hint = await app.locator("#compare .cmp-hint").boundingBox();
+  assert.ok(hint.x + hint.width < (await button.boundingBox()).x, "the hint leaves room for the button");
+  await app.locator("#compare .cmp-cell").nth(0).click();
+  await app.locator("#compare .cmp-cell").nth(1).click();
+  await button.click();
+  await app.locator("body.full").waitFor();
+  await app.locator("#compare .cmp-chip").first().click();
+  await app.locator("#compare .cmp-hint").waitFor();
+  await button.click();
+  await app.locator("body:not(.full)").waitFor();
+});
+
+await scenario("a gallery's picture fills the window, and going back to the grid leaves it", {
+  modes: ["inline", "fullscreen"], toolResult: result({ ...pictures(), kind: "gallery" }),
+}, async ({ app }) => {
+  await app.locator(".gal-tile").first().click();
+  await app.locator(".cmp-full:visible").click();
+  await app.locator("body.full").waitFor();
+  await app.locator(".cmp-chip:visible").first().click();
+  await app.locator("body:not(.full)").waitFor();
+  await app.locator(".gal-tile").first().waitFor();
+});
+
+await scenario("a comparison offers no full window where the chat does not", { toolResult: result(pictures()) }, async ({ app }) => {
+  await waitLoaded(app);
+  assert.equal(await app.locator("#compare .cmp-full").count(), 0);
+});
+
 // Two pictures with no mode in the config: the page chooses how they open, once.
 const tall = (sized) => pictures({ items: ["Before", "After"].map((label) => ({ src: `${ORIGIN}/tall.png`, label, ...(sized ? { width: 70, height: 90 } : {}) })) });
 const pressed = (app) => app.locator("#compare .cmp-modes button[aria-pressed=true]").textContent();

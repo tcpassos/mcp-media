@@ -70,8 +70,6 @@ export interface CompareExtras {
   readonly back?: { readonly label: string; readonly go: () => void };
   /** For one picture: the one before or after it, on the arrows. */
   readonly step?: (delta: -1 | 1) => void;
-  /** For one picture: a button for the whole window, when the chat program offers it. */
-  readonly full?: () => void;
 }
 
 /**
@@ -265,8 +263,31 @@ export class Compare implements View<CompareConfig> {
 
   setMode(mode: DisplayMode): void {
     document.body.classList.toggle("full", mode === "fullscreen");
-    if (this.config && this.extras.full) this.drawControls(); // the button's icon follows the mode
+    if (this.config && this.offersFull()) {
+      const focused = document.activeElement?.classList.contains("cmp-full") ?? false;
+      this.drawControls(); // the button's icon follows the mode
+      if (focused) this.controls.querySelector<HTMLElement>(".cmp-full")?.focus({ preventScroll: true });
+    }
     this.layout();
+  }
+
+  // The whole window, where the chat program offers it.
+  private offersFull(): boolean {
+    return this.context.info?.availableDisplayModes.includes("fullscreen") ?? false;
+  }
+
+  /** The button for it, last among the controls. */
+  private addFull(): void {
+    if (!this.offersFull()) return;
+    const leave = this.context.mode === "fullscreen";
+    this.controls.append(this.button("cmp-icon cmp-glass cmp-full", leave ? "shrink" : "expand", "", () => this.toggleFull(), this.t(leave ? "common.leave_full_window" : "common.full_window")));
+  }
+
+  private toggleFull(): void {
+    this.context.host.requestDisplayMode(this.context.mode === "fullscreen" ? "inline" : "fullscreen").then((given) => {
+      this.context.mode = given;
+      this.setMode(given);
+    }).catch(() => undefined); // the host said no: stay as we are
   }
 
   // ----- Drawing -------------------------------------------------------------
@@ -419,6 +440,8 @@ export class Compare implements View<CompareConfig> {
       // The grid's one instruction stays on screen: it is how a pair is opened.
       this.hint = h("div", { class: "cmp-hint cmp-glass" }, this.picked === null ? t("compare.pick_two") : t("compare.pick_second"));
       this.screen.append(this.hint);
+      this.controls.append(h("span", { class: "cmp-gap" }));
+      this.addFull();
       return;
     }
     if (this.single) {
@@ -452,12 +475,7 @@ export class Compare implements View<CompareConfig> {
     this.real = this.button("cmp-real", null, this.text.percent(1), () => (this.zoom > 1.001 ? this.setZoom(1, 0.5, 0.5) : this.zoomToReal()), t("compare.real_size"));
     zoom.append(this.real);
     this.controls.append(zoom);
-    const full = this.extras.full;
-    if (full) {
-      const leave = this.context.mode === "fullscreen";
-      const button = this.button("cmp-icon cmp-glass cmp-full", leave ? "shrink" : "expand", "", full, leave ? t("common.leave_full_window") : t("common.full_window"));
-      this.controls.append(button);
-    }
+    this.addFull();
   }
 
   private drawInfo(): void {
@@ -562,6 +580,8 @@ export class Compare implements View<CompareConfig> {
       width = Math.min(room, Math.round(((tallest - (rows - 1) * GAP) / rows) * this.aspect * columns + (columns - 1) * GAP));
       // Never so narrow that the controls over the picture stop fitting: past that, bars beside it.
       width = Math.max(width, Math.min(room, MIN_CARD_WIDTH));
+    } else if (full) {
+      height = tallest; // the bar under the pictures stays at the foot of the window
     }
     this.root.style.maxWidth = width < room && !full ? `${width}px` : "";
     this.screen.style.height = `${Math.max(Math.min(160, tallest), Math.floor(height))}px`;
@@ -763,7 +783,8 @@ export class Compare implements View<CompareConfig> {
     this.screen.classList.remove("idle");
     clearTimeout(this.idleTimer);
     this.idleTimer = setTimeout(() => {
-      if (!this.controls.contains(document.activeElement) && !this.root.querySelector(".cmp-menu")) this.screen.classList.add("idle");
+      // A button clicked keeps the focus: only one reached by the keyboard holds the controls on screen.
+      if (!this.controls.querySelector(":focus-visible") && !this.root.querySelector(".cmp-menu")) this.screen.classList.add("idle");
     }, IDLE_MS);
   }
 
@@ -917,7 +938,7 @@ export class Compare implements View<CompareConfig> {
       else if (this.fromGrid) this.toGrid();
       else if (this.picked !== null) this.pick(this.picked);
       else if (this.extras.back) this.extras.back.go();
-      else if (this.context.mode === "fullscreen") this.extras.full?.();
+      else if (this.context.mode === "fullscreen" && this.offersFull()) this.toggleFull();
     } else if (key === " " && this.pair && this.solo === null) {
       event.preventDefault();
       if (this.mode !== "blink") this.setView("blink");

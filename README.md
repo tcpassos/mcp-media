@@ -59,6 +59,7 @@ against the picture before it, seeds, models, LoRA strengths, a cut-out. Give th
   chat. The zoom shows the real scale of the largest picture, and one button goes to its
   real size and back. Close up, pixels are shown hard: smoothing hides what an upscale did.
 - Transparent parts show a checkerboard, only where the picture is.
+- The whole window where the chat program offers it; the button or `Esc` comes back.
 - Each picture has a number on its label. The page only shows: which picture the user
   keeps, they say in the chat ("the 2"), so tell the model in your tool's text which
   picture each number is.
@@ -336,7 +337,7 @@ not step or jump.
 
 | | |
 |---|---|
-| Open WebUI | Announces MCP Apps (`io.modelcontextprotocol/ui`), shows the page in the conversation, opens links and downloads (it opens the link to download in a new tab: give [`download`](#downloads)). No full window. To be tried with this page. |
+| Open WebUI | Announces MCP Apps (`io.modelcontextprotocol/ui`), shows the page in the conversation, opens links and downloads (it opens the link to download in a new tab: give [`download`](#downloads)). No full window: it offers only `inline` (0.14.3). |
 | Claude Desktop | Shows MCP Apps, also from a server over stdio. In a chat it reads resources for the page (`serverResources`): pictures as bytes work, a 16 MB one in under 0.2 s (tried on Windows, 15/12/2026). In the Code tab (19.39161) it reads only the page's own `ui://` resource and, on the account tried, lets the page call no tools (18/12/2026): give pictures `full`. Blocks `blob:` URLs; offers no download. |
 | Cursor | Announces MCP Apps, but 3.34 does not open the page (it never reads it). Also blocks pictures from other sites in markdown. |
 | Others | The page speaks MCP Apps `2026-01-26` and uses only `ui/initialize`, `ui/open-link` and `ui/download-file` (where the host offers them), `resources/read` (for pictures given as `resource`), `ui/request-display-mode`, size notifications and the host context (theme, language, height). |

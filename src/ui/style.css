@@ -291,13 +291,17 @@ body.full .cmp { border: 0; height: 100vh; display: flex; flex-direction: column
 .cmp.narrow .cmp-chip { padding: 0 9px; }
 .cmp.narrow .cmp-act > button { padding: 8px 10px; }
 .cmp.tiny .cmp-meta { display: none; }
+.cmp.tiny .cmp-controls { flex-wrap: wrap; }
 .cmp.tiny .cmp-modes button .cmp-text { display: none; }
 .cmp.narrow .cmp-zoom:not(:has(.cmp-real:not([hidden]))) { display: none; }
 @media (prefers-reduced-motion: reduce) { .cmp * { transition: none !important; } }
 .cmp-file { color: var(--dim); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40%;
             font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .cmp-full { flex: none; width: 38px; height: 38px; border-radius: 10px; }
+.cmp-full:hover { background: #1e1e22e6; }
 .cmp-full svg { width: 18px; height: 18px; }
+/* Beside the button, where there is no room for the hint in the middle. */
+.cmp.narrow .cmp-screen:has(.cmp-full) .cmp-hint { left: 12px; transform: none; max-width: calc(100% - 70px); }
 
 /* ===== The gallery ======================================================
    Rows of pictures of even height, numbered; one opens large in the comparison's view. */

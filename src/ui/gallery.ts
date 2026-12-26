@@ -135,24 +135,18 @@ export class Gallery implements View<GalleryConfig> {
     this.viewer.hide();
     this.sheet.hidden = false;
     this.drawInfo();
-    if (leave) this.request("inline");
+    if (leave) {
+      this.context.host.requestDisplayMode("inline").then((given) => {
+        this.context.mode = given;
+        this.setMode(given);
+      }).catch(() => undefined);
+    }
     this.layout();
     // Coming back from a picture, focus returns to its tile; a new grid takes no focus.
     if (back) this.tiles[this.current]?.element.focus({ preventScroll: true });
   }
 
   // ----- One picture, in the comparison's view ------------------------------------
-
-  private offersFull(): boolean {
-    return this.context.info?.availableDisplayModes.includes("fullscreen") ?? false;
-  }
-
-  private request(mode: DisplayMode): void {
-    this.context.host.requestDisplayMode(mode).then((given) => {
-      this.context.mode = given;
-      this.setMode(given);
-    }).catch(() => undefined);
-  }
 
   /** `focus`: opened by the user, so focus follows and the picture is announced. */
   private showOne(index: number, focus = true): void {
@@ -171,7 +165,6 @@ export class Gallery implements View<GalleryConfig> {
       ...(many ? { subtitle: this.t("gallery.position", { n: this.current + 1, total: count }) } : {}),
     }, {
       ...(many ? { back: { label: this.t("gallery.back_to_gallery"), go: () => this.toGrid() }, step: (delta) => this.showOne(this.current + delta) } : {}),
-      ...(this.offersFull() ? { full: () => this.request(this.context.mode === "fullscreen" ? "inline" : "fullscreen") } : {}),
     });
     this.viewer.setMode(this.context.mode);
     if (focus) {
