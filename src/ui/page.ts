@@ -163,11 +163,7 @@ export class Page {
     this.reportSize();
   }
 
-  /**
-   * The page's size, for the host to size the frame. The width is the frame's own: a
-   * view narrower than the frame (a comparison of tall pictures) must not shrink it,
-   * or a wider view later would have no room.
-   */
+  /** The page's size, for the host to size the frame. The width is the frame's own. */
   private reportSize(): void {
     const { info, host, mode } = this.context;
     if (!info || mode === "fullscreen") return; // before the handshake the host is not listening
