@@ -66,7 +66,7 @@ against the picture before it, seeds, models, LoRA strengths, a cut-out. Give th
 - Download and Open in new tab, for one picture or a choice of them. A picture that does
   not load (a signed link that expired) says so, and the others stay.
 - The screen takes the pictures' shape, never taller than 560 pixels inline; past that
-  the card narrows to the pictures instead of leaving bars beside them.
+  the pictures stand in the middle, as a tall video does in the player.
 
 Videos to compare will come later.
 

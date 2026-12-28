@@ -406,27 +406,28 @@ const OWUI_CSP = `default-src 'none'; script-src 'unsafe-inline'; style-src 'uns
 
 // Whatever the system prefers, the chat's theme decides, or the browser paints the frame opaque.
 for (const [theme, system] of [["light", "dark"], ["dark", "light"]]) {
-  await scenario(`a ${theme} chat on a ${system} system shows beside a card narrower than the frame`, {
-    sandbox: true, csp: OWUI_CSP, scheme: theme, context: { theme }, toolResult: result(pictures()),
+  await scenario(`a ${theme} chat on a ${system} system shows behind a line of words`, {
+    sandbox: true, csp: OWUI_CSP, scheme: theme, context: { theme }, toolResult: { isError: true, content: [{ type: "text", text: "gone" }] },
   }, async ({ page, app }) => {
     await page.emulateMedia({ colorScheme: system });
-    await app.locator(".cmp-handle").waitFor();
+    await app.locator("#status").filter({ hasText: "gone" }).waitFor();
     await app.locator(`html[data-theme=${theme}]`).waitFor();
-    assert.ok((await app.locator("#compare").boundingBox()).x > 20, "there is room beside the card");
-    const pixel = (x) => page.screenshot({ clip: { x, y: 200, width: 1, height: 1 } });
-    assert.ok((await pixel(5)).equals(await pixel(900)), "the chat's own background, inside the frame as outside it");
+    const pixel = (x) => page.screenshot({ clip: { x, y: 5, width: 1, height: 1 } });
+    assert.ok((await pixel(600)).equals(await pixel(900)), "the chat's own background, inside the frame as outside it");
   });
 }
 
-await scenario("compares two pictures with a slider, narrowing to them", { sandbox: true, csp: OWUI_CSP, toolResult: result(pictures()) }, async ({ page, app }) => {
+await scenario("compares two pictures with a slider", { sandbox: true, csp: OWUI_CSP, toolResult: result(pictures()) }, async ({ page, app }) => {
   await waitLoaded(app);
   assert.equal(await app.locator("#app").isHidden(), true, "the player stays hidden");
   assert.deepEqual(await app.locator("#compare .cmp-tag").allTextContents(), ["1Original80 × 80", "2Upscale 2x160 × 160"]);
   assert.equal(await app.locator("#compare .cmp-title").textContent(), "Upscale 2x");
-  // Square pictures in a 700 px frame: the screen stops at 560 px and the card narrows to it.
+  // Square pictures in a 700 px frame: the screen stops at 560 px, with the pictures in the middle of it.
   const card = await app.locator("#compare").boundingBox();
   const screen = await app.locator("#compare .cmp-screen").boundingBox();
-  assert.ok(Math.abs(screen.height - 560) <= 1 && Math.abs(card.width - 560) <= 3, `card ${card.width}, screen ${screen.height}`);
+  assert.ok(Math.abs(screen.height - 560) <= 1 && card.width === 700, `card ${card.width}, screen ${screen.height}`);
+  const shown = await app.locator("#compare .cmp-layer img").first().boundingBox();
+  assert.ok(Math.abs(shown.width - 560) <= 3 && Math.abs(shown.x + shown.width / 2 - 350) <= 2, `picture ${JSON.stringify(shown)}`);
   const last = (await page.evaluate(() => window.sizes)).at(-1);
   assert.equal(last.width, 700, "the frame keeps its width");
   assert.ok(last.height > 600 && last.height < 660, `size ${JSON.stringify(last)}`);
@@ -435,10 +436,15 @@ await scenario("compares two pictures with a slider, narrowing to them", { sandb
   const knob = await handle.boundingBox();
   await page.mouse.move(knob.x + knob.width / 2, knob.y + knob.height / 2);
   await page.mouse.down();
-  await page.mouse.move(card.x + card.width * 0.25, knob.y + knob.height / 2, { steps: 4 });
+  await page.mouse.move(shown.x + shown.width * 0.25, knob.y + knob.height / 2, { steps: 4 });
   await page.mouse.up();
   const value = Number(await handle.getAttribute("aria-valuenow"));
   assert.ok(value > 15 && value < 35, `split ${value}`);
+  // A click on the dark beside the pictures leaves the divider where it is.
+  await page.mouse.click(shown.x - 30, knob.y + 60);
+  assert.equal(Number(await handle.getAttribute("aria-valuenow")), value);
+  await page.mouse.click(shown.x + shown.width * 0.75, knob.y + 60);
+  assert.ok(Math.abs(Number(await handle.getAttribute("aria-valuenow")) - 75) <= 2, "a click on them moves it");
   // No download capability: no Download button; Open asks which picture.
   assert.equal(await app.locator("#compare .cmp-act .ghost").count(), 0);
 });
@@ -505,7 +511,8 @@ for (const sized of [true, false]) {
   await scenario(`tall pictures ${sized ? "with" : "without"} a size open side by side, filling a wide chat`, { width: 860, toolResult: result(tall(sized)) }, async ({ page, app }) => {
     await waitLoaded(app);
     await app.locator("#compare .cmp-modes button[aria-pressed=true]", { hasText: "Side by side" }).waitFor();
-    assert.ok((await app.locator("#compare").boundingBox()).width > 855, "the card fills the frame");
+    const [one, two] = await app.locator("#compare .cmp-cell img").evaluateAll((images) => images.map((i) => parseFloat(i.style.width)));
+    assert.ok(one > 420 && one === two, `the pictures fill the frame: ${one}, ${two}`);
     // The chat gets narrower: the view stays the one the user is looking at.
     await page.locator("#app").evaluate((frame) => { frame.style.width = "400px"; });
     await page.waitForTimeout(200);
@@ -523,13 +530,32 @@ for (const [where, options] of [["in a narrow chat", { width: 400, toolResult: r
   });
 }
 
-await scenario("keeps the controls whole beside tall pictures", { toolResult: result(pictures({ items: [
+await scenario("the texts of a tall picture take the frame's width on the slider too", {
+  width: 860, toolResult: result({ ...tall(true), mode: "slider", items: tall(true).items.map((item) => ({ ...item, details: [{ title: "Prompt", text: "a cat" }, { title: "Settings", text: "steps 20" }] })) }),
+}, async ({ app }) => {
+  await waitLoaded(app);
+  assert.ok((await app.locator("#compare .cmp-layer img").first().boundingBox()).width < 440, "the pictures are narrow");
+  await app.locator("#compare .det-open").click();
+  await app.locator("#compare .det-panel.on").waitFor();
+  assert.ok((await app.locator("#compare .det-panel").boundingBox()).width > 855, "the panel is as wide as the frame");
+  assert.equal(await app.locator("#compare .det-tabs.over-l, #compare .det-tabs.over-r").count(), 0, "every tab is in view");
+});
+
+await scenario("a grid of tall pictures keeps them next to each other", {
+  width: 860, toolResult: result(pictures({ items: [1, 2, 3, 4].map((n) => ({ src: `${ORIGIN}/tall.png`, label: `Seed ${n}`, width: 70, height: 90 })) })),
+}, async ({ app }) => {
+  await waitLoaded(app, 4);
+  const [one, two] = await app.locator("#compare .cmp-cell img").evaluateAll((images) => images.map((i) => i.getBoundingClientRect().toJSON()));
+  assert.ok(two.left - one.right < 6, `gap ${two.left - one.right}`);
+  assert.ok(Math.abs(one.left - (860 - two.right)) <= 3, "in the middle of the frame");
+});
+
+await scenario("keeps the controls whole beside tall pictures", { width: 420, toolResult: result(pictures({ items: [
   { src: `${ORIGIN}/small.png`, label: "A", width: 40, height: 160 },
   { src: `${ORIGIN}/large.png`, label: "B", width: 40, height: 160 },
 ], mode: "slider" })) }, async ({ app }) => {
   await waitLoaded(app);
   const card = await app.locator("#compare").boundingBox();
-  assert.ok(card.width >= 419, `card ${card.width}`);
   for (const box of await app.locator("#compare .cmp-controls > *").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()))) {
     assert.ok(box.right <= card.x + card.width + 1 && box.left >= card.x - 1, `control ${JSON.stringify(box)} in card ${card.x}..${card.x + card.width}`);
   }

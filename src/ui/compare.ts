@@ -6,8 +6,6 @@ import { showImage } from "./images.js";
 import type { Context, View } from "./page.js";
 import { INLINE_MAX_HEIGHT } from "./player.js";
 
-/** The narrowest the card gets by fitting a tall picture: what the controls over it need. */
-const MIN_CARD_WIDTH = 420;
 /** How long the pointer may rest before the controls step aside. */
 const IDLE_MS = 2500;
 /** Past this many screen pixels for one pixel of the picture, pixels are shown hard. */
@@ -572,25 +570,19 @@ export class Compare implements View<CompareConfig> {
     const room = document.documentElement.clientWidth;
     const full = this.context.mode === "fullscreen";
     const tallest = full ? window.innerHeight - this.infoHeight - 2 : this.tallest;
-    let width = room;
+    // Past the most it may be, the pictures stand in the middle, with the screen on both
+    // sides as in the player: the controls, the texts and the zoom keep the whole width.
     let height = ((room - (columns - 1) * GAP) / columns / this.aspect) * rows + (rows - 1) * GAP;
-    if (height > tallest) {
-      // Past the most it may be, the card narrows to the pictures rather than leave black bars beside them.
-      height = tallest;
-      width = Math.min(room, Math.round(((tallest - (rows - 1) * GAP) / rows) * this.aspect * columns + (columns - 1) * GAP));
-      // Never so narrow that the controls over the picture stop fitting: past that, bars beside it.
-      width = Math.max(width, Math.min(room, MIN_CARD_WIDTH));
-    } else if (full) {
-      height = tallest; // the bar under the pictures stays at the foot of the window
-    }
-    this.root.style.maxWidth = width < room && !full ? `${width}px` : "";
+    // In fullscreen the bar under the pictures stays at the foot of the window.
+    if (full || height > tallest) height = tallest;
     this.screen.style.height = `${Math.max(Math.min(160, tallest), Math.floor(height))}px`;
-    // The controls follow the card's real width: in fullscreen it is the whole window.
-    const shown = full ? room : width;
-    this.root.classList.toggle("narrow", shown < 560);
+    // A grid has no zoom to use the room beside it: tall pictures stay next to each other.
+    const grid = count > 2 ? Math.round(((height - GAP) / 2) * this.aspect * 2 + GAP) : room;
+    this.cellsBox.style.marginInline = `${Math.max(0, Math.floor((room - grid) / 2))}px`;
+    this.root.classList.toggle("narrow", room < 560);
     // More buttons than room (a way back, steps): the short form of the controls.
     if (this.controls.scrollWidth > this.controls.clientWidth + 1) this.root.classList.add("narrow");
-    this.root.classList.toggle("tiny", shown < 400);
+    this.root.classList.toggle("tiny", room < 400);
     this.clampCentre();
     const ratio = window.devicePixelRatio || 1;
     for (const { element, tags } of this.cells) {
@@ -712,6 +704,15 @@ export class Compare implements View<CompareConfig> {
   private zoomBy(factor: number): void {
     const cell = this.cells[0]?.element;
     if (cell) this.zoomAt(cell, cell.clientWidth / 2, cell.clientHeight / 2, factor);
+  }
+
+  /** Whether a press is on the slider's pictures, not on the screen beside them. */
+  private onPicture(clientX: number): boolean {
+    const cell = this.cells[0]?.element;
+    if (!cell || !this.handle) return false;
+    const box = this.place(cell);
+    const x = clientX - cell.getBoundingClientRect().left;
+    return x >= box.left && x <= box.left + box.width;
   }
 
   private splitAt(clientX: number): void {
@@ -852,7 +853,7 @@ export class Compare implements View<CompareConfig> {
         screen.setPointerCapture(event.pointerId);
         return;
       }
-      start = { x: event.clientX, y: event.clientY, u: this.u, v: this.v, cell, split: this.zoom <= 1.001 && this.handle !== null && event.pointerType === "mouse" };
+      start = { x: event.clientX, y: event.clientY, u: this.u, v: this.v, cell, split: this.zoom <= 1.001 && this.onPicture(event.clientX) && event.pointerType === "mouse" };
       // Held even at fit, so a release outside the frame still ends the press.
       screen.setPointerCapture(event.pointerId);
       if (this.zoom > 1.001 || start.split) screen.classList.add("dragging");
